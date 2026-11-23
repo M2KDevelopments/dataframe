@@ -1,110 +1,3 @@
-const text = `
-  Table "learner_attendance_rows" {
-    id uuid [pk]
-    learner_attendance_submission_id uuid [not null]
-    learner_id uuid [not null]
-    attendance_days int [not null, default: 0]
-    created_at timestamp [default: \`now()\`]
-  }
-
-  Enum month_enum {
-  JANUARY
-  FE/*BRUA*/RY
-  MARCH
-  //APRIL
-  MAY
-  JUNE
-  //JULY
-  AUGUST
-  SEPTEMBER
-  OCTOBER
-  //NOVEMBER
-  DECEMBER
-}
-
-
-  Table teacher_observations_learner_attendance_assignments {
-    id uuid [pk]
-    teacher_observation_submissions_id uuid [unique, not null]
-    learner_attendance_id uuid [unique, not null]
-    created_at timestamp [default: \`now()\`]
-    updated_at timestamp
-  }
-
-  TableGroup "Core Entity" [color: #8e44ad] {
-  users
-  learners
-  teachers
-  schools
-  classes
-}
-
-  /*
-  TABLE GROUPS
-  - core entity
-  - form submission
-  - submission child/repeater row
-  - assignment/history table
-  - lookup / controlled vocabulary
-  - workflow/tool table
-  - system metadata
-*/
-
-// Dropdown relationships  
-Ref: syncs.assigned_user_id > users.id // many-to-one
-Ref: syncs.changed_by_id > users.id // many-to-one
-
-
-  Table spot_check_learner_attendance_assignments {
-    id uuid [pk]
-    spot_check_submissions_id uuid [unique, not null]
-    learner_attendance_id uuid [unique, not null]
-    created_at timestamp [default: \`now()\`]
-    updated_at timestamp
-  }
-
-  Table groups {
-    id uuid [pk]
-    name varchar [unique, not null]
-    description varchar [not null, default: ""]
-
-    active boolean [not null, default: true]
-    from_legacy boolean [not null, default: false]
-
-    current_phase group_phase_enum [not null]
-
-    country_id uuid [not null]
-    region_id uuid [not null]
-    district_id uuid [not null]
-
-    updated_at timestamp
-    created_at timestamp [default: \`now()\`]
-  }
-
-  Table group_active_history {
-    id uuid [pk]
-    active boolean [not null]
-    date timestamp [not null]
-    group_id uuid [not null]
-    created_by uuid [not null]
-    created_at timestamp [default: \`now()\`]
-    reason varchar [not null, default: ""]
-  }
-
-
-  Table teacher_group_assignments {
-    id uuid [pk]
-    teacher_id uuid [not null]
-    group_id uuid [not null]
-    from_date timestamp [not null]
-    to_date timestamp
-    is_current boolean [not null, default: true]
-    created_by uuid [not null]
-    created_at timestamp [default: \`now()\`]
-  }
-
-  `;
-
 const numbers_set = new Set<string>(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 const alphanumeric_set = new Set<string>(["_", "'", '"', "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]);
 const keywords = [
@@ -113,19 +6,7 @@ const keywords = [
 	'enum'
 ] as const;
 
-
-interface Field {
-	name: string,
-	type: string,
-	note?: string,
-	default?: string,
-	not_null?: boolean,
-	pk?: boolean,
-	unique?: boolean,
-	ref?: string
-}
-
-interface ITable {
+interface Table {
 	name: string,
 	fields: Field[]
 }
@@ -135,7 +16,7 @@ interface IEnum {
 	values: string[]
 }
 
-interface ITableGroup {
+interface TableGroup {
 	name: string,
 	color?: string,
 	values: string[]
@@ -143,6 +24,25 @@ interface ITableGroup {
 interface EntityData {
 	name: string,
 	fields: string,
+}
+
+interface TableConnection {
+	parent_table: string,
+	parent_field: string,
+	child_table: string,
+	child_field: string,
+	one_to_one: boolean,
+}
+
+interface Field {
+	name: string,
+	type: string,
+	note?: string,
+	default?: string,
+	not_null?: boolean,
+	pk?: boolean,
+	unique?: boolean,
+	ref?: TableConnection
 }
 
 
@@ -304,14 +204,156 @@ function parseEntities(dbml: string) {
 	return entities;
 }
 
+function parseReferences(dbml: string) {
+
+	// e.g - Ref: syncs.assigned_user_id > users.id
+	// e.g - Ref: syncs . "assigned_user_id" > "users"  .  "id"
+
+	let is_ref_keyword_found = false;
+	let is_ref_collon_found = false;
+	const KEYWORD = "ref";
+
+	let is_marker_first_dot_found = false;
+	let is_marker_connection_symbol_found = false;
+	let is_market_second_dot_found = false;
+
+	let table1_name = "";
+	let table2_name = "";
+	let field1_name = "";
+	let field2_name = "";
+	type ConnectionSymbol = ">" | "<" | "-" | undefined;
+	let connection_symbol: ConnectionSymbol = undefined;
+
+	// references
+	const references: TableConnection[] = [];
+
+
+	for (let i = 0; i < dbml.length; i++) {
+
+		if (is_ref_keyword_found == false) {
+			const is_keyword_detected = isKeywordDetected({
+				index: i,
+				keyword: KEYWORD,
+				text: dbml
+			});
+
+			if (is_keyword_detected) {
+				is_ref_keyword_found = true;
+				i += KEYWORD.length - 1;
+				continue;
+			} else continue;
+		} else {
+			if (is_ref_collon_found == false) {
+				// if whitespace skip to next charaters
+				if (dbml[i] == " " || dbml[i] == "\n") {
+					continue;
+				} else if (dbml[i] != ":") {
+					throw new Error("DBML parsing error: Legal character after 'Ref'");
+				} else {
+					is_ref_collon_found = true;
+					continue;
+				}
+			} else {
+
+				// Get the first table name
+				if (is_marker_first_dot_found == false) {
+					if (dbml[i] != ".") {
+						table1_name += dbml[i].trim();
+					} else {
+						is_marker_first_dot_found = true;
+						continue;
+					}
+				}
+				// Get the field name of first table
+				else if (is_marker_connection_symbol_found == false) {
+					if (dbml[i] != ">" && dbml[i] != "-" && dbml[i] != "<") {
+						field1_name += dbml[i].trim();
+					} else {
+						is_marker_connection_symbol_found = true;
+						connection_symbol = dbml[i] as ConnectionSymbol;
+						continue;
+					}
+				}
+				// Get the second table name 
+				else if (is_market_second_dot_found == false) {
+					if (dbml[i] != ".") {
+						table2_name += dbml[i];
+					} else {
+						is_market_second_dot_found = true;
+						continue;
+					}
+				}
+				// Get the field name of second table 
+				else {
+					let construct = false;
+					// new or whitespace not allowed unless it is the blank space before the name 
+					if (dbml[i] == " " && field2_name.length == 0) {
+						continue;
+					} else if (dbml[i] == " " && field2_name.length > 0) {
+						construct = true;
+					} else if (dbml[i] != "\n") {
+						field2_name += dbml[i];
+					} else {
+						construct = true;
+					}
+
+					if (construct) {
+						// have everything for reference
+						if (table1_name.trim().length == 0) {
+							throw new Error("DBML parsing error: No name first table found for reference");
+						}
+						if (table2_name.trim().length == 0) {
+							throw new Error("DBML parsing error: No name able for second tname found for reference");
+						}
+						if (field1_name.trim().length == 0) {
+							throw new Error("DBML parsing error: No field name for first table found for reference");
+						}
+						if (field2_name.trim().length == 0) {
+							throw new Error("DBML parsing error: No field name for second table found for reference");
+						}
+						if (!connection_symbol) {
+							throw new Error("DBML parsing error: Not sure if relationship is one-to-one or one-to-many");
+						}
+						const ref: TableConnection = {
+							parent_table: (connection_symbol == ">" ? table2_name : table1_name).trim(),
+							parent_field: (connection_symbol == ">" ? field2_name : field1_name).trim(),
+							child_table: (connection_symbol == "<" ? table2_name : table1_name).trim(),
+							child_field: (connection_symbol == "<" ? field2_name : field1_name).trim(),
+							one_to_one: connection_symbol == "-"
+						}
+						references.push(ref);
+
+						// Reset Checks
+						is_ref_keyword_found = false;
+						is_ref_collon_found = false;
+
+						is_marker_first_dot_found = false;
+						is_marker_connection_symbol_found = false;
+						is_market_second_dot_found = false;
+
+						table1_name = "";
+						table2_name = "";
+						field1_name = "";
+						field2_name = "";
+						connection_symbol = undefined;
+					}
+				}
+			}
+		}
+	}
+
+	return references;
+}
+
 export function parseDBML(dbml = "") {
 	if (!dbml) return [];
 
 	// remove comments
 	const code = removeComments(dbml);
+	const references = parseReferences(code);
 	const entities = parseEntities(code);
-	const tables: ITable[] = [];
-	const table_groups: ITableGroup[] = [];
+	const tables: Table[] = [];
+	const table_groups: TableGroup[] = [];
 	const enums: IEnum[] = entities['enum'].map(e => ({
 		name: e.name.replaceAll('"', "").trim(),
 		values: e.fields.split("\n").map(str => str.trim())
@@ -347,7 +389,7 @@ export function parseDBML(dbml = "") {
 		const data_fields = table_data.fields.split("\n");
 
 
-		const table: ITable = {
+		const table: Table = {
 			name: table_data.name.replaceAll('"', ""),
 			fields: []
 		}
@@ -424,7 +466,24 @@ export function parseDBML(dbml = "") {
 					// user_id int [ref: > users.id] // many-to-one
 					// // user_id int [ref: < users.id] // one-to-many
 					// user_id int [ref: - users.id] // one-to-one
+					const [ref_table, ref_field] = attr
+						.replace("ref", "")
+						.replace(":", "")
+						.replace(">", "")
+						.replace("<", "")
+						.replace("-", "")
+						.replace("[", "")
+						.replace("]", "")
+						.trim()
+						.split(".")
 
+					field.ref = {
+						parent_table: attr.includes(">") ? ref_table : table.name,
+						parent_field: attr.includes(">") ? ref_field : field.name,
+						child_table: attr.includes(">") ? table.name : ref_table,
+						child_field: attr.includes(">") ? field.name : ref_field,
+						one_to_one: attr.includes("-")
+					}
 				}
 			}
 
@@ -437,8 +496,9 @@ export function parseDBML(dbml = "") {
 	}
 
 	return {
-		enums, table_groups, tables
+		enums,
+		table_groups,
+		tables,
+		references
 	}
 }
-
-console.log(parseDBML(text));
