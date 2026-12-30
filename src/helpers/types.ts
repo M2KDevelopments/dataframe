@@ -1,0 +1,63 @@
+export interface Table {
+    name: string,
+    fields: Field[]
+}
+
+export interface IEnum {
+    name: string,
+    values: string[]
+}
+
+export interface TableGroup {
+    name: string,
+    color?: string,
+    values: string[]
+}
+export interface EntityData {
+    name: string,
+    fields: string,
+}
+
+export interface TableConnection {
+    parent_table: string,
+    parent_field: string,
+    child_table: string,
+    child_field: string,
+    one_to_one: boolean,
+}
+
+export interface Field {
+    name: string,
+    type: string,
+    note?: string,
+    default?: string,
+    not_null?: boolean,
+    pk?: boolean,
+    unique?: boolean,
+    ref?: TableConnection
+}
+
+export interface FieldDBML {
+    name: string,
+    type: string,
+    unique: boolean,
+    primarykey: boolean,
+    autoincrement: boolean,
+    foreignkey: string
+    min: string
+    max: string
+}
+export interface TableDrawflow {
+    x: number,
+    y: number,
+    opened: boolean,
+    name: string,
+    timestamp: boolean,
+    index: number,
+    fields: FieldDBML[],
+}
+
+export interface Coordinate {
+    x: number,
+    y: number
+}

@@ -46,6 +46,7 @@ import 'drawflow/dist/drawflow.min.css';
 import './drawflow.css';
 import { getProject } from './helpers/memory';
 import FirstTime from './components/FirstTime';
+import useDBML from './hooks/useDBML';
 
 
 const DEFAULT_FIELD = {
@@ -59,15 +60,15 @@ const DEFAULT_FIELD = {
   max: "",
 }
 
-
 function App() {
 
-
+  const { DBMLInput, dbml, getTableCoordinates } = useDBML();
   const [currentStep, setCurrentStep] = useState(0);
   const [projectName, setProjectName] = useState("DataFrame")
   const [opened, { open, close }] = useDisclosure(false);
   const [search, setSearch] = useState('');
   const [drawflowEditor, setDrawFlowEditor] = useState(null);
+
 
   // Drag and Drop Dnd Kit
   const [dragId, setDragId] = useState(null);
@@ -909,28 +910,30 @@ function App() {
         <div className='w-full h-full'>
           <NavBar projectName={projectName} setProjectName={setProjectName} openDrawer={open} tables={tables} setTables={setTables} />
 
-          <Drawer opened={opened} onClose={close} title={
-            <div className='tour-create-table grid grid-cols-2'>
-              {/* Adding Table */}
-              <Input error={invalidName(tablename)} id="tablefield" placeholder='Table Name' leftSection={<Table />} maxLength={100} value={tablename} onKeyDown={(e) => { if (e.key === 'Enter') onAddTable(tablename) }} onChange={e => setTablename(e.target.value)} />
-              <Button variant='filled' color='#104e64' leftSection={<Plus />} onClick={() => onAddTable(tablename)}>Add Table</Button>
-            </div>
+          <Drawer opened={opened} onClose={close} title={null
+            // <div className='tour-create-table grid grid-cols-2'>
+            //   {/* Adding Table */}
+            //   <Input error={invalidName(tablename)} id="tablefield" placeholder='Table Name' leftSection={<Table />} maxLength={100} value={tablename} onKeyDown={(e) => { if (e.key === 'Enter') onAddTable(tablename) }} onChange={e => setTablename(e.target.value)} />
+            //   <Button variant='filled' color='#104e64' leftSection={<Plus />} onClick={() => onAddTable(tablename)}>Add Table</Button>
+            // </div>
           }>
             <div className='flex flex-col gap-3 h-[90vh]'>
 
+              <DBMLInput />
+
               {/* Search */}
-              <Input.Wrapper className='tour-search-table' label="Search">
+              {/* <Input.Wrapper className='tour-search-table' label="Search">
                 <Input placeholder='Search for Tables...' maxLength={100} leftSection={<SearchIcon />} radius={"md"} type='search' value={search} onChange={e => setSearch(e.target.value)} />
-              </Input.Wrapper>
+              </Input.Wrapper> */}
 
               {/* Multiple Select Options */}
-              {selectedFieldsSet.size > 0 ? <div className='flex gap-3'>
+              {/* {selectedFieldsSet.size > 0 ? <div className='flex gap-3'>
                 <Button variant='outline' color="dark" size="xs" radius="lg" onClick={() => setSelectedFieldsSet(new Set())}>Clear All</Button>
                 <Button variant='filled' color="dark" size="xs" radius="lg" leftSection={<Trash2 size={12} />} onClick={onRemoveMultipleFields}>Remove All</Button>
-              </div> : null}
+              </div> : null} */}
 
               {/* Tables */}
-              <div className='tour-tables flex flex-col gap-2 overflow-y-scroll min-h-4/5 bg-slate-50 p-2 rounded-2xl border-slate-100'>
+              {/* <div className='tour-tables flex flex-col gap-2 overflow-y-scroll min-h-4/5 bg-slate-50 p-2 rounded-2xl border-slate-100'>
                 <Accordion chevronPosition="left" variant="contained" radius="md" defaultValue="">
                   {filteredTables.map((table) =>
                     <Accordion.Item key={table.name} value={table.name}>
@@ -999,7 +1002,6 @@ function App() {
                         </div>
 
 
-                        {/* All the fields */}
                         <div className="my-3"></div>
                         <Divider />
                         <div className="my-3"></div>
@@ -1049,7 +1051,7 @@ function App() {
                             }
                           </DragOverlay>
                         </DndContext>
-                        {/* Show Time Stamps */}
+                      
                         {table.timestamp ? ["createdAt", "updatedAt"].map((name, i) =>
                           <DataField
                             key={table.name + "timestamp" + i}
@@ -1069,7 +1071,9 @@ function App() {
                     </Accordion.Item>
                   )}
                 </Accordion>
-              </div>
+              </div> */}
+
+
             </div>
           </Drawer>
 

@@ -1,3 +1,5 @@
+import type { EntityData, Field, IEnum, Table, TableConnection, TableGroup } from "./types";
+
 const numbers_set = new Set<string>(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
 const alphanumeric_set = new Set<string>(["_", "'", '"', "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]);
 const keywords = [
@@ -6,44 +8,7 @@ const keywords = [
 	'enum'
 ] as const;
 
-interface Table {
-	name: string,
-	fields: Field[]
-}
 
-interface IEnum {
-	name: string,
-	values: string[]
-}
-
-interface TableGroup {
-	name: string,
-	color?: string,
-	values: string[]
-}
-interface EntityData {
-	name: string,
-	fields: string,
-}
-
-interface TableConnection {
-	parent_table: string,
-	parent_field: string,
-	child_table: string,
-	child_field: string,
-	one_to_one: boolean,
-}
-
-interface Field {
-	name: string,
-	type: string,
-	note?: string,
-	default?: string,
-	not_null?: boolean,
-	pk?: boolean,
-	unique?: boolean,
-	ref?: TableConnection
-}
 
 
 function isKeywordDetected(props: { index: number, text: string, keyword: string }) {
@@ -69,7 +34,6 @@ function isNameValid(name: string) {
 
 	for (let i in name.split("")) {
 		if (!(alphanumeric_set.has(name[i]) || numbers_set.has(name[i]))) {
-			console.log(name[i])
 			return false;
 		}
 	}
@@ -104,7 +68,6 @@ function removeComments(dbml: string) {
 		} else if (is_code_in_singleline_comment == true && i < dbml.length) {
 			if (dbml[i] == '\n') {
 				is_code_in_singleline_comment = false;
-				i += 1;
 			}
 		}
 
@@ -209,6 +172,8 @@ function parseReferences(dbml: string) {
 	// e.g - Ref: syncs.assigned_user_id > users.id
 	// e.g - Ref: syncs . "assigned_user_id" > "users"  .  "id"
 
+	let is_within_quotation_marks = false;
+
 	let is_ref_keyword_found = false;
 	let is_ref_collon_found = false;
 	const KEYWORD = "ref";
@@ -230,7 +195,25 @@ function parseReferences(dbml: string) {
 
 	for (let i = 0; i < dbml.length; i++) {
 
+		// check if  we are within quotation marks
+		if (!is_within_quotation_marks) {
+			if (dbml[i] == '"' || dbml[i] == "'" || dbml[i] == '`') {
+				is_within_quotation_marks = true;
+			}
+		} else {
+			if (dbml[i] == '"' || dbml[i] == "'" || dbml[i] == '`') {
+				is_within_quotation_marks = false;
+			}
+		}
+
+
 		if (is_ref_keyword_found == false) {
+
+			// within quoatations
+			if (is_within_quotation_marks) {
+				continue;
+			}
+
 			const is_keyword_detected = isKeywordDetected({
 				index: i,
 				keyword: KEYWORD,
@@ -346,7 +329,12 @@ function parseReferences(dbml: string) {
 }
 
 export function parseDBML(dbml = "") {
-	if (!dbml) return [];
+	if (!dbml) return {
+		enums: [],
+		table_groups: [],
+		tables: [],
+		references: []
+	}
 
 	// remove comments
 	const code = removeComments(dbml);
@@ -362,10 +350,8 @@ export function parseDBML(dbml = "") {
 	// Parse Table Groups
 	for (const group of entities['tablegroup']) {
 		let { name, fields } = group;
-		const list = [];
+		const list = fields.split("\n").map(f => f.trim()).filter(f => f != "");
 		let color: string | undefined;
-
-		for (const f of fields) list.push(f.trim());
 
 		if (name.includes("color") && name.includes("]")) {
 			const start = name.indexOf(":") + 1
@@ -439,7 +425,6 @@ export function parseDBML(dbml = "") {
 						field.default = value;
 					}
 				} else if (attr.includes("note")) {
-					// console.log(field_name, value)
 					// Example
 					// rating integer [note: 'User rating score'] // Note/Comment
 					const value = attr.replaceAll("'", "").replaceAll('"', "").replaceAll('`', "").replace('note', "").replaceAll(":", "").trim();
