@@ -7,7 +7,7 @@ import { SiBuymeacoffee, SiDrizzle, SiMongodb, SiPrisma } from 'react-icons/si';
 import { notifications } from '@mantine/notifications';
 import { MdCheck, MdDownload, MdWarning } from 'react-icons/md';
 import { saveProject } from '../helpers/memory'
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CodeHighlightControl, CodeHighlightTabs } from '@mantine/code-highlight';
 
 
@@ -20,6 +20,8 @@ import { getDrizzleFrom, getMongoose, getPrismaFrom, getSQLFrom } from '../helpe
 import { parseDataFrameFile } from '../helpers/parser';
 import { useTour, type StepType } from '@reactour/tour';
 import tourguide from '../assets/tour.json';
+
+type IFileActions = "open" | "new" | "save" | "saveas" | "import" | "export"
 
 const width = 200;
 
@@ -41,6 +43,142 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
             codeMongoose: getMongoose(tables),
         }
     }, [tables]);
+
+
+    const onFile = useCallback((value: IFileActions) => {
+
+        const newProject = async () => {
+            const name = await swal({
+                title: `New Project`,
+                text: `Creating a new project will remove/replace your current project. You probably want to export ${projectName} first.`,
+                icon: "info",
+                buttons: ['Cancel', 'Create New Project'],
+                content: {
+                    element: "input",
+                    attributes: {
+                        value: '',
+                        placeholder: "Enter the name of the project e.g DataFrame",
+
+                    }
+                }
+            })
+            if (!name) return;
+            if (!name.trim()) return;
+            if (!'qwertyuiopasdfghjklzxcvbnm1234567890-_'.split("").some(char => char == name[0].toLowerCase())) {
+                return notifications.show({
+                    title: "Invalid Project Name",
+                    message: "Please enter a valid project name. ",
+                    color: "orange", position: "top-right",
+                    icon: <MdWarning />
+                })
+            }
+            setProjectName(name);
+            setTables([]);
+        }
+
+        const saveAs = async () => {
+            const name = await swal({
+                title: `Save Project`,
+                text: `The file will save in your downloads folder`,
+                icon: "info",
+                buttons: ['Cancel', 'Save'],
+                content: {
+                    element: "input",
+                    attributes: {
+                        value: projectName,
+                        placeholder: "Enter the name of the project e.g DataFrame",
+
+                    }
+                }
+            })
+
+            if (name == undefined || name == null) return;
+            if (name != '' && name.trim()) return;
+            if (name != '') {
+                if (!'qwertyuiopasdfghjklzxcvbnm1234567890-_'.split("").some(char => char == name[0].toLowerCase())) {
+                    return notifications.show({
+                        title: "Invalid Project Name",
+                        message: "Please enter a valid project name. ",
+                        color: "orange", position: "top-right",
+                        icon: <MdWarning />
+                    })
+                }
+            }
+            onDownloadCode({ name: `${name || projectName}.json`, code: codeJSON, type: "application/json;charset=utf-8" })
+            notifications.show({
+                title: "Project Saved",
+                message: `Successfully save ${projectName} in your downloads folder`,
+                color: "green",
+                position: "top-right",
+                icon: <MdDownload />
+            })
+        }
+
+        switch (value) {
+            case "open":
+                setOpenDialogue(true);
+                break;
+
+            case "new":
+                newProject();
+                break;
+
+            case "save":
+                saveProject(projectName, tables);
+                notifications.show({ title: "Saved Project", message: `${projectName} was saved successfully`, icon: <MdCheck />, color: "green" })
+                break;
+
+            case "saveas":
+                saveAs();
+                break;
+
+            case "import":
+                setImportDialogue(true);
+                break;
+
+            case "export":
+                setExportDialogue(true);
+                break;
+
+            default: break;
+        }
+    }, [])
+
+
+    /** Keyboard Shortcuts */
+    useEffect(() => {
+        window.addEventListener('keydown', function (e) {
+            if (e.shiftKey && e.ctrlKey) {
+                switch (e.key.toLowerCase()) {
+                    case "s":
+                        e.preventDefault(); // block browser's action
+                        onFile("saveas");
+                        break;
+                    default: break;
+                }
+
+            }
+            else if (e.ctrlKey) {
+                switch (e.key.toLowerCase()) {
+                    case "s":
+                        e.preventDefault(); // block browser's "Save" dialog
+                        onFile("save")
+                        break;
+                    case "o":
+                        e.preventDefault(); // block browser's "open" dialog
+                        onFile("open")
+                        break;
+                    case "p":
+                        e.preventDefault(); // block browser's new browser action
+                        onFile("new")
+                        break;
+                    default: break;
+                }
+
+            }
+
+        });
+    }, [onFile])
 
     const readFile = (f) => new Promise((resolve) => {
         const reader = new FileReader(); // Create a new FileReader object
@@ -295,104 +433,7 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
         setProjectName(name || projectName)
     }
 
-    const onFile = (value) => {
 
-        const newProject = async () => {
-            const name = await swal({
-                title: `New Project`,
-                text: `Creating a new project will remove/replace your current project. You probably want to export ${projectName} first.`,
-                icon: "info",
-                buttons: ['Cancel', 'Create New Project'],
-                content: {
-                    element: "input",
-                    attributes: {
-                        value: '',
-                        placeholder: "Enter the name of the project e.g DataFrame",
-
-                    }
-                }
-            })
-            if (!name) return;
-            if (!name.trim()) return;
-            if (!'qwertyuiopasdfghjklzxcvbnm1234567890-_'.split("").some(char => char == name[0].toLowerCase())) {
-                return notifications.show({
-                    title: "Invalid Project Name",
-                    message: "Please enter a valid project name. ",
-                    color: "orange", position: "top-right",
-                    icon: <MdWarning />
-                })
-            }
-            setProjectName(name);
-            setTables([]);
-        }
-
-        const saveAs = async () => {
-            const name = await swal({
-                title: `Save Project`,
-                text: `The file will save in your downloads folder`,
-                icon: "info",
-                buttons: ['Cancel', 'Save'],
-                content: {
-                    element: "input",
-                    attributes: {
-                        value: projectName,
-                        placeholder: "Enter the name of the project e.g DataFrame",
-
-                    }
-                }
-            })
-
-            if (name == undefined || name == null) return;
-            if (name != '' && name.trim()) return;
-            if (name != '') {
-                if (!'qwertyuiopasdfghjklzxcvbnm1234567890-_'.split("").some(char => char == name[0].toLowerCase())) {
-                    return notifications.show({
-                        title: "Invalid Project Name",
-                        message: "Please enter a valid project name. ",
-                        color: "orange", position: "top-right",
-                        icon: <MdWarning />
-                    })
-                }
-            }
-            onDownloadCode({ name: `${name || projectName}.json`, code: codeJSON, type: "application/json;charset=utf-8" })
-            notifications.show({
-                title: "Project Saved",
-                message: `Successfully save ${projectName} in your downloads folder`,
-                color: "green",
-                position: "top-right",
-                icon: <MdDownload />
-            })
-        }
-
-        switch (value) {
-            case "open":
-                setOpenDialogue(true);
-                break;
-
-            case "new":
-                newProject();
-                break;
-
-            case "save":
-                saveProject(projectName, tables);
-                notifications.show({ title: "Saved Project", message: `${projectName} was saved successfully`, icon: <MdCheck />, color: "green" })
-                break;
-
-            case "saveas":
-                saveAs();
-                break;
-
-            case "import":
-                setImportDialogue(true);
-                break;
-
-            case "export":
-                setExportDialogue(true);
-                break;
-
-            default: break;
-        }
-    }
 
     const onView = (value) => {
         switch (value) {
@@ -437,7 +478,7 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
 
 
     return (
-        <header className='w-full h-10 bg-cyan-900 shadow-2xl fixed top-0 left-0 z-10'>
+        <header className='w-full h-10 bg-cyan-900 shadow-lg shadow-gray-500 fixed top-0 left-0 z-10'>
             <nav className='flex gap-2 px-2 items-center'>
                 <div className='tour-nav flex gap-2 px-2 items-center'>
                     <ActionIcon className='tour-schema' variant="filled" radius="md" size="lg" color='#104e64' onClick={openDrawer}>
@@ -450,18 +491,18 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
 
                     <Menu shadow="md" width={width}>
                         <Menu.Target>
-                            <Button variant='subtle' color='#b3f1df' size='xs'>File</Button>
+                            <Button variant='subtle' color='#ddf9fe' size='xs'>File</Button>
                         </Menu.Target>
 
                         <Menu.Dropdown>
                             <Menu.Label>{projectName}</Menu.Label>
                             <Menu.Item onClick={() => onFile('open')} rightSection={<span className='text-xs font-thin'>CTRL+O</span>}>Open</Menu.Item>
-                            <Menu.Item onClick={() => onFile('new')} rightSection={<span className='text-xs font-thin'>CTRL+N</span>}>New</Menu.Item>
+                            <Menu.Item onClick={() => onFile('new')} rightSection={<span className='text-xs font-thin'>CTRL+P</span>}>New</Menu.Item>
                             <Menu.Item onClick={() => onFile('save')} rightSection={<span className='text-xs font-thin'>CTRL+S</span>}>Save</Menu.Item>
                             <Menu.Item onClick={() => onFile('saveas')} rightSection={<span className='text-xs font-thin'>CTRL+SHIFT+S</span>}>Save As File</Menu.Item>
                             <Menu.Divider />
-                            <Menu.Item onClick={() => onFile('import')} rightSection={<Upload size={16} />}>Import</Menu.Item>
-                            <Menu.Item onClick={() => onFile('export')} rightSection={<BsCode size={16} />}>Export</Menu.Item>
+                            <Menu.Item onClick={() => onFile('import')} rightSection={<BsFiletypeJson size={20} color="gray" />}>Import</Menu.Item>
+                            <Menu.Item onClick={() => onFile('export')} rightSection={<BsCode size={16} />}>Export Code</Menu.Item>
                             {/* <Menu.Item onClick={() => onFile('share')} rightSection={<Share2Icon size={16} />}>Share</Menu.Item> */}
                         </Menu.Dropdown>
                     </Menu>
@@ -469,7 +510,7 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
 
                     <Menu shadow="md" width={width}>
                         <Menu.Target>
-                            <Button variant='subtle' color='#b3f1df' size='xs'>View</Button>
+                            <Button variant='subtle' color='#ddf9fe' size='xs'>View</Button>
                         </Menu.Target>
 
                         <Menu.Dropdown>
@@ -488,7 +529,7 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
 
                     <Menu shadow="md" width={width}>
                         <Menu.Target>
-                            <Button className="tour-help" variant='subtle' color='#b3f1df' size='xs'>Help</Button>
+                            <Button className="tour-help" variant='subtle' color='#ddf9fe' size='xs'>Help</Button>
                         </Menu.Target>
 
                         <Menu.Dropdown>
@@ -523,9 +564,9 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
                     </Tooltip>
 
                     <Tooltip label="Download From Chrome Webstore">
-                        <ActionIcon variant="subtle" radius="lg" size="md" color='white' onClick={() => window.open('https://chromewebstore.google.com/detail/dataframe-visualize-your/aielkbgkdckfdpkppagaagbhialpkiok?authuser=0&hl=en', '_blank')}>
-                            <FaChrome size={18} />
-                        </ActionIcon>
+                        <Button leftSection={<FaChrome size={18} />} color='#0b3f54' radius="lg" onClick={() => window.open('https://chromewebstore.google.com/detail/dataframe-visualize-your/aielkbgkdckfdpkppagaagbhialpkiok?authuser=0&hl=en', '_blank')}>
+                            Download Extension
+                        </Button>
                     </Tooltip>
 
 
