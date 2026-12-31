@@ -43,8 +43,8 @@ export interface FieldDrawflow {
     unique: boolean,
     primarykey: boolean,
     autoincrement: boolean,
-    foreignkey: string
-    min: string | number
+    foreignkey: string,
+    min: string | number,
     max: string | number,
     index?: number,
     tableindex?: number

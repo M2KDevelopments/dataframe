@@ -17,6 +17,7 @@ import ModalTableForeignKeySelector from '../modals/ModalTableForeignKeySelector
 import type { FieldDrawflow, IEnum, TableDrawflow } from '../helpers/types';
 import useDBML from '../hooks/useDBML';
 import EnumField from './EnumField';
+import { generateCodeFromUI, parseDBML } from '../helpers/dbml';
 
 
 
@@ -615,8 +616,11 @@ const SideBar = (props: ISideBarActions) => {
         }
 
         //refocus on input
-        const input = document.getElementById('enuminput-' + enumIndex);
-        if (input) input.focus();
+        const input = document.getElementById('enuminput-' + enumIndex) as HTMLInputElement;
+        if (input) {
+            setEnumValueName("")
+            input.focus();
+        }
 
         props.enums[enumIndex].values.push(name);
         props.onEnumUpdated([...props.enums]);
@@ -779,23 +783,63 @@ const SideBar = (props: ISideBarActions) => {
 
         if (action == "code") {
             const result = await swal({
-                title: "Update Code from UI?",
-                text: "Do you want to overwrite the code with changes from the UI?",
+                title: "Update Code from GUI?",
+                text: "Do you want to overwrite the code with changes from the GUI?",
                 icon: "info",
                 buttons: ["No", "Yes"]
             });
             if (!result) return;
+            const code = generateCodeFromUI(props.tables, props.enums);
+            setDBML(code);
+            notifications.show({
+                title: "Code Updated",
+                message: "Code has been update from the GUI values",
+                color: "green", position: "top-right",
+                icon: <MdCheck />
+            })
         } else if (action == "ui") {
             const result = await swal({
                 title: "Update UI from Code?",
-                text: "Do you want to overwrite the UI with changes from the code?",
+                text: "Do you want to overwrite the GUI with changes from the code?",
                 icon: "info",
                 buttons: ["No", "Yes"]
             });
             if (!result) return;
+            const { enums, tables } = parseDBML(dbml);
+            const drawflowTables: TableDrawflow[] = tables
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((t, index) => ({
+                    x: index * 100,
+                    y: index * 50,
+                    index: index,
+                    name: t.name,
+                    opened: true,
+                    timestamp: false,
+                    fields: t.fields.map((f, i) => ({
+                        name: f.name,
+                        type: f.type,
+                        unique: f.unique,
+                        primarykey: f.pk,
+                        foreignkey: "",
+                        autoincrement: false,
+                        min: "",
+                        max: "",
+                        index: i,
+                        tableindex: index
+                    }))
+                }));
+            props.onTableUpdated(drawflowTables);
+            props.onEnumUpdated(enums);
+
+            notifications.show({
+                title: "GUI Updated",
+                message: "GUI has been update from the DBML code",
+                color: "green", position: "top-right",
+                icon: <MdCheck />
+            })
         }
 
-    }, [props.enums, props.tables])
+    }, [props.enums, props.tables, dbml])
 
     return (
         <aside>
