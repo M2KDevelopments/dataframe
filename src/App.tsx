@@ -47,6 +47,7 @@ import './drawflow.css';
 import { getProject } from './helpers/memory';
 import FirstTime from './components/FirstTime';
 import useDBML from './hooks/useDBML';
+import Footer from './components/Footer';
 
 
 const DEFAULT_FIELD = {
@@ -1205,34 +1206,12 @@ function App() {
           <FirstTime />
 
 
-          <footer className='w-full h-8 fixed bottom-0 left-0 bg-gray-700 flex flex-col p-2 justify-center items-start  z-10'>
-            <div className="flex w-full items-center">
-              <p className='text-xs text-white text-start px-4 w-full'>Data Frame</p>
-              <div className='w-full'></div>
-              <div className='tour-zoom flex gap-2 justify-end items-center  px-4'>
-                <Tooltip label="Zoom in">
-                  <ActionIcon size={"sm"} radius={"lg"} color='white' variant='outline' onClick={() => drawflowEditor?.zoom_in()}>
-                    <ZoomInIcon size={15} />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label="Zoom out">
-                  <ActionIcon size={"sm"} radius="lg" color='white' variant='outline' onClick={() => drawflowEditor?.zoom_out()}>
-                    <ZoomOutIcon size={15} />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label="Zoom reset">
-                  <ActionIcon size={"sm"} radius="lg" color='white' variant='outline' onClick={() => drawflowEditor?.zoom_reset()}>
-                    <Maximize2Icon size={15} />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label="Zoom refresh">
-                  <ActionIcon size={"sm"} radius="lg" color='white' variant='outline' onClick={() => drawflowEditor?.zoom_refresh()}>
-                    <RefreshCw size={15} />
-                  </ActionIcon>
-                </Tooltip>
-              </div>
-            </div>
-          </footer>
+          <Footer
+            onZoomOut={() => drawflowEditor?.zoom_in()}
+            onZoomIn={() => drawflowEditor?.zoom_out()}
+            onZoomReset={() => drawflowEditor?.zoom_reset()}
+            onZoomRefresh={() => drawflowEditor?.zoom_refresh()}
+          />
 
         </div >
 
