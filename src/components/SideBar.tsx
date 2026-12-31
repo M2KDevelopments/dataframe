@@ -1,6 +1,6 @@
 import { MdCheck, MdWarning } from 'react-icons/md';
-import { ArrowDown01, Clock, ClockAlertIcon, ClockArrowUp, Edit2, KeyRound, Plus, SearchIcon, Sparkle, Table, Trash2 } from 'lucide-react';
-import { Drawer, Button, ActionIcon, Input, Accordion, Tooltip, Select, NumberInput, Divider, Badge } from '@mantine/core';
+import { ArrowDown01, Clock, ClockAlertIcon, ClockArrowUp, Code, Edit2, KeyRound, List, Plus, SearchIcon, Sparkle, Table, Trash2 } from 'lucide-react';
+import { Drawer, Button, ActionIcon, Input, Accordion, Tooltip, Select, NumberInput, Divider, Badge, Tabs } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useCallback, useMemo, useState } from 'react';
 import FIELD_TYPES from '../assets/datatypes.json';
@@ -14,16 +14,22 @@ import { verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { PointerSensor, KeyboardSensor, useSensor, useSensors, rectIntersection } from '@dnd-kit/core';
 import ModalFieldEdit from '../modals/ModalFieldEdit';
 import ModalTableForeignKeySelector from '../modals/ModalTableForeignKeySelector';
-import type { FieldDrawflow } from '../helpers/types';
+import type { FieldDrawflow, IEnum, TableDrawflow } from '../helpers/types';
+import useDBML from '../hooks/useDBML';
+import EnumField from './EnumField';
 
 
 
 interface ISideBarActions {
     openSideBar: boolean,
     closeSideBar: () => void,
-    tables: any[],
-    onTableCreated: (newTableCreated: any) => void,
-    onTableUpdated: (tables: any[]) => void,
+    tables: TableDrawflow[],
+    enums: IEnum[],
+    onTableCreated: (newTableCreated: TableDrawflow) => void,
+    onTableUpdated: (tables: TableDrawflow[]) => void,
+
+    onEnumCreated: (newTableCreated: IEnum) => void,
+    onEnumUpdated: (tables: IEnum[]) => void,
 }
 
 const DEFAULT_FIELD = {
@@ -39,13 +45,17 @@ const DEFAULT_FIELD = {
 
 const SideBar = (props: ISideBarActions) => {
 
-    const [search, setSearch] = useState('');
+    const [searchTables, setSearchTables] = useState('');
+    const [searchEnums, setSearchEnums] = useState('');
     const [tablename, setTablename] = useState('')
+    const [enumValueName, setEnumValueName] = useState("")
     const [tablefield, setTableField] = useState<FieldDrawflow>(DEFAULT_FIELD)
-    const [editField, setEditField] = useState(null);
+    const [editField, setEditField] = useState<FieldDrawflow | null>(null);
     const [tableListOfForeignKeys, setForeignKeyOptions] = useState<{ label: string, value: string }[]>([]);
     const [selectedFieldsSet, setSelectedFieldsSet] = useState(new Set<string>());
+    const [dbml, setDBML] = useState("");
 
+    const [tabSelected, setTabSelected] = useState("tables")
 
     // Drag and Drop Dnd Kit
     const [dragId, setDragId] = useState(null);
@@ -72,8 +82,13 @@ const SideBar = (props: ISideBarActions) => {
     // Search filtered list
     const filteredTables = useMemo(() => props.tables
         .map((t, idx) => ({ ...t, index: idx }))
-        .filter((table) => !search.trim() || table.name.toLowerCase().includes(search.toLowerCase())),
-        [props.tables, search])
+        .filter((table) => !searchTables.trim() || table.name.toLowerCase().includes(searchTables.toLowerCase())),
+        [props.tables, searchTables])
+
+    const filteredEnums = useMemo(() => props.enums
+        .map((t, idx) => ({ ...t, index: idx }))
+        .filter((_enum) => !searchEnums.trim() || _enum.name.toLowerCase().includes(searchEnums.toLowerCase())),
+        [props.enums, searchEnums])
 
     // Get Foreign Option when edting a field for a table
     const foreignKeyOptions = useMemo(() => !editField ? [] : [
@@ -118,7 +133,7 @@ const SideBar = (props: ISideBarActions) => {
 
         if (props.tables.some(t => t.name == name)) return;
 
-        const table = { x: 90, y: 90, opened: true, name, timestamp: false, fields: [] }
+        const table: TableDrawflow = { index: props.tables.length, x: 90, y: 90, opened: true, name, timestamp: false, fields: [] }
         props.onTableCreated(table);
         setTablename('');
 
@@ -364,7 +379,7 @@ const SideBar = (props: ISideBarActions) => {
     }, [props.tables]);
 
 
-    const onRemoveTable = useCallback(async (table: any) => {
+    const onRemoveTable = useCallback(async (table: TableDrawflow) => {
 
         const field = table.fields.find(f => f.primarykey);
 
@@ -534,174 +549,568 @@ const SideBar = (props: ISideBarActions) => {
         props.onTableUpdated([...props.tables]);
     }, [props.tables])
 
+    const onEditField = (field: FieldDrawflow) => {
+        setEditField(field);
+    }
 
+
+    /** Enums */
+
+    const onAddEnum = useCallback((name: string) => {
+        if (!name || !name.trim()) return;
+
+        if (name.includes(" ")) {
+            return notifications.show({
+                title: "Invalid Enum Name",
+                message: "No whitesplaces in enum name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        // validate name
+        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+            return notifications.show({
+                title: "Invalid Enum Name",
+                message: "Please enter a valid enum name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        if (props.enums.some(t => t.name == name)) return;
+
+        const e: IEnum = { name, values: [] }
+        props.onEnumCreated(e);
+        setTablename('');
+
+        //refocus on field
+        const input = document.getElementById('enumfield');
+        if (input) input.focus();
+
+        return notifications.show({ title: "Enum Added", message: `${name} was added successfully`, color: "green", position: "top-right", icon: <MdCheck /> })
+    }, [props.enums]);
+
+    const onAddEnumValue = useCallback((name: string, enumIndex: number) => {
+        // validate name
+        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+            notifications.show({
+                title: "Invalid Name",
+                message: "Please enter a valid enum value name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+            return;
+        }
+
+        const valueExists = props.enums[enumIndex].values.some(v => v == name);
+        if (valueExists) {
+            notifications.show({
+                title: name + " exist",
+                message: `${name} already exists`,
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+            return;
+        }
+
+        //refocus on input
+        const input = document.getElementById('enuminput-' + enumIndex);
+        if (input) input.focus();
+
+        props.enums[enumIndex].values.push(name);
+        props.onEnumUpdated([...props.enums]);
+    }, [props.enums]);
+
+    const onRenameEnum = useCallback(async (index: number) => {
+        const e = props.enums[index];
+        const name = await swal({
+            title: `Rename ${e.name}`,
+            text: `Enter the name of the enum`,
+            icon: "info",
+            buttons: ['Cancel', 'Rename'],
+            content: {
+                element: "input",
+                attributes: {
+                    value: e.name,
+                    placeholder: "Enum Name...",
+
+                }
+            }
+        })
+
+        if (!name) return;
+
+
+        // validate name
+        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+            return notifications.show({
+                title: "Invalid Enum Name",
+                message: "Please enter a valid table name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        if (props.enums.some(t => t.name == name)) {
+            return notifications.show({
+                title: "Enum already exists",
+                message: `${name} already exists in your list`,
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            });
+        }
+
+        props.enums[index].name = name;
+        props.onEnumUpdated([...props.enums]);
+    }, [props.enums]);
+
+    const onRemoveEnum = useCallback(async (e: IEnum) => {
+
+        const enum_value = e.values.find(value => value);
+
+        if (enum_value) {
+
+            const remove = await swal({
+                title: `Remove Table`,
+                text: `Are you sure you want remove Enum '${enum_value}.`,
+                icon: "warning",
+                buttons: ["Cancel", "Remove Enum"]
+            })
+            if (!remove) return;
+
+            props.onEnumUpdated(props.enums.filter(t => t.name != e.name))
+
+            return notifications.show({
+                title: "Enum Removed",
+                message: "Enum was removed",
+                color: "green", position: "top-right",
+                icon: <MdCheck />
+            })
+        }
+
+        const result = await swal({
+            title: `Remove ${e.name}`,
+            text: `Are you sure you want remove Enum '${e.name}'`,
+            icon: "warning",
+            buttons: ['Cancel', 'Remove']
+        })
+
+        if (!result) return;
+        props.onEnumUpdated(props.enums.filter(t => t.name != e.name))
+
+    }, [props.enums]);
+
+    const onRemoveEnumValue = useCallback(async (enumIndex: number, valueIndex: number) => {
+        const value = props.enums[enumIndex].values[valueIndex];
+        if (!value) return;
+
+        const tName = props.enums[enumIndex].name;
+
+        const remove = await swal({
+            title: `Remove Enum Value`,
+            text: `Are you sure you want remove '${value}' from Enum '${tName}.`,
+            icon: "warning",
+            buttons: ['Cancel', 'Remove']
+        })
+        if (!remove) return;
+
+        props.enums[enumIndex].values = props.enums[enumIndex].values.filter((f, i) => i != valueIndex);
+        props.onEnumUpdated([...props.enums]);
+
+        notifications.show({
+            title: "Enum Value Removed",
+            message: "Enum Value was removed",
+            color: "green", position: "top-right",
+            icon: <MdCheck />
+        })
+
+    }, [props.enums])
+
+    const onEditEnumValue = useCallback(async (enumIndex: number, valueIndex: number) => {
+        const value = props.enums[enumIndex].values[valueIndex];
+        const name = await swal({
+            title: `Rename ${value} from Enum`,
+            text: `Enter the name of the enum value`,
+            icon: "info",
+            buttons: ['Cancel', 'Rename'],
+            content: {
+                element: "input",
+                attributes: {
+                    value: value,
+                    placeholder: "Enum Value Name...",
+
+                }
+            }
+        })
+
+        if (!name) return;
+
+
+        // validate name
+        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+            notifications.show({
+                title: "Invalid Enum Value Name",
+                message: "Please enter a valid enum name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+            return;
+        }
+
+        if (props.enums[enumIndex].values.some(v => v == name)) {
+            notifications.show({
+                title: "Enum Value already exists",
+                message: `${name} already exists in your list`,
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            });
+            return;
+        }
+
+        props.enums[enumIndex].values[valueIndex] = name;
+        props.onEnumUpdated([...props.enums]);
+    }, [props.enums]);
+
+
+
+    /** Code - UI */
+    const onUpdateUICode = useCallback(async (action: "code" | "ui") => {
+
+        if (action == "code") {
+            const result = await swal({
+                title: "Update Code from UI?",
+                text: "Do you want to overwrite the code with changes from the UI?",
+                icon: "info",
+                buttons: ["No", "Yes"]
+            });
+            if (!result) return;
+        } else if (action == "ui") {
+            const result = await swal({
+                title: "Update UI from Code?",
+                text: "Do you want to overwrite the UI with changes from the code?",
+                icon: "info",
+                buttons: ["No", "Yes"]
+            });
+            if (!result) return;
+        }
+
+    }, [props.enums, props.tables])
 
     return (
         <aside>
             <Drawer opened={props.openSideBar} onClose={props.closeSideBar} title={
-                <div className='tour-create-table grid grid-cols-2'>
-                    {/* Adding Table */}
-                    <Input error={invalidName(tablename)} id="tablefield" placeholder='Table Name' leftSection={<Table />} maxLength={100} value={tablename} onKeyDown={(e) => { if (e.key === 'Enter') onAddTable(tablename) }} onChange={e => setTablename(e.target.value)} />
-                    <Button variant='filled' color='#104e64' leftSection={<Plus />} onClick={() => onAddTable(tablename)}>Add Table</Button>
-                </div>
-            }>
-                <div className='flex flex-col gap-3 h-[90vh]'>
+                (tabSelected == "tables" || tabSelected == "enums") ? <div className='tour-create-table flex gap-2'>
+                    <div className='w-full'>
+                        <Input
+                            error={invalidName(tablename)}
+                            id={tabSelected == "tables" ? "tablefield" : "enumfield"}
+                            placeholder={tabSelected == "tables" ? 'Table Name' : 'Enum Name'}
+                            leftSection={tabSelected == "tables" ? <Table /> : <List />}
+                            maxLength={100} value={tablename}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    if (tabSelected == "tables") {
+                                        onAddTable(tablename)
+                                    } else {
+                                        onAddEnum(tablename)
+                                    }
+                                }
+                            }}
+                            onChange={e => setTablename(e.target.value)}
+                            rightSectionPointerEvents="all"
+                            rightSection={
+                                <ActionIcon
+                                    variant='filled'
+                                    color='#104e64'
+                                    size='md'
 
-
-                    {/* Search */}
-                    <Input.Wrapper className='tour-search-table' label="Search">
-                        <Input placeholder='Search for Tables...' maxLength={100} leftSection={<SearchIcon />} radius={"md"} type='search' value={search} onChange={e => setSearch(e.target.value)} />
-                    </Input.Wrapper>
-
-                    {/* Multiple Select Options */}
-                    {selectedFieldsSet.size > 0 ? <div className='flex gap-3'>
-                        <Button variant='outline' color="dark" size="xs" radius="lg" onClick={() => setSelectedFieldsSet(new Set())}>Clear All</Button>
-                        <Button variant='filled' color="dark" size="xs" radius="lg" leftSection={<Trash2 size={12} />} onClick={onRemoveMultipleFields}>Remove All</Button>
+                                    onClick={() => tabSelected == "tables" ? onAddTable(tablename) : onAddEnum(tablename)}>
+                                    <Plus />
+                                </ActionIcon>
+                            }
+                        />
+                    </div>
+                    {selectedFieldsSet.size > 0 ? <div className='flex gap-2 justify-end items-center'>
+                        <Button variant='outline' color="dark" size="xs" radius="md" onClick={() => setSelectedFieldsSet(new Set())}>Cancel</Button>
+                        <Button variant='filled' color="dark" size="xs" radius="md" leftSection={<Trash2 size={12} />} onClick={onRemoveMultipleFields}>Remove All</Button>
                     </div> : null}
+                </div> :
+                    <div>
+                        {tabSelected == "dbml" ?
+                            <div className='flex gap-2'>
+                                <Button onClick={() => onUpdateUICode("code")} variant='outline' color="#104e64" size="xs" radius="md">Update Code from UI</Button>
+                                <Button onClick={() => onUpdateUICode("ui")} variant='filled' color="#104e64" size="xs" radius="md">Update UI from Code</Button>
+                            </div> : null}
+                    </div>
+            }>
+                <Tabs value={tabSelected} onChange={e => setTabSelected(e)} color='teal'>
+                    <Tabs.List>
+                        <Tabs.Tab value="tables" leftSection={<Table size={12} />}>
+                            Tables
+                        </Tabs.Tab>
+                        <Tabs.Tab value="enums" leftSection={<List size={12} />}>
+                            Enums
+                        </Tabs.Tab>
+                        <Tabs.Tab value="dbml" leftSection={<Code size={12} />}>
+                            DBML Code
+                        </Tabs.Tab>
+                    </Tabs.List>
 
-                    {/* Tables */}
-                    <div className='tour-tables flex flex-col gap-2 overflow-y-scroll min-h-4/5 bg-slate-50 p-2 rounded-2xl border-slate-100'>
-                        <Accordion chevronPosition="left" variant="contained" radius="md" defaultValue="">
-                            {filteredTables.map((table) =>
-                                <Accordion.Item key={table.name} value={table.name}>
-                                    <Accordion.Control>
-                                        <div className='grid grid-cols-2'>
-                                            <div className='w-full flex items-center gap-2'>
-                                                <Badge color="teal" size='xs'>{table.fields.length.toString()}</Badge>
-                                                {table.name}
-                                            </div>
-                                            <div className='w-full gap-2 flex justify-center items-center'>
+                    <Tabs.Panel value="tables">
+                        <div className='flex flex-col py-2 gap-3 h-[90vh]'>
 
-                                                <Tooltip label="Table should have Timestamp?">
-                                                    <div className={`border ${table.timestamp ? 'border-teal-500' : 'border-gray-500'} rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onTableTimestamp(table.index)}>
-                                                        <Clock size={14} color={table.timestamp ? 'teal' : undefined} />
+
+                            {/* Search */}
+                            <Input.Wrapper className='tour-search-table' label="">
+                                <Input placeholder='Search for Tables...' maxLength={100} leftSection={<SearchIcon />} radius={"md"} type='search' value={searchTables} onChange={e => setSearchTables(e.target.value)} />
+                            </Input.Wrapper>
+
+
+                            {/* Tables */}
+                            <div className='tour-tables flex flex-col gap-2 overflow-y-scroll min-h-4/5 bg-slate-50 p-2 rounded-2xl border-slate-100'>
+                                <Accordion chevronPosition="left" variant="contained" radius="md" defaultValue="">
+                                    {filteredTables.map((table) =>
+                                        <Accordion.Item key={table.name} value={table.name}>
+                                            <Accordion.Control>
+                                                <div className='grid grid-cols-2'>
+                                                    <div className='w-full flex items-center gap-2'>
+                                                        <Badge color="#0b3f54" size='md'>{table.fields.length.toString()}</Badge>
+                                                        {table.name}
                                                     </div>
-                                                </Tooltip>
+                                                    <div className='w-full gap-2 flex justify-end items-center'>
 
-                                                <Tooltip label={`Rename Table`}>
-                                                    <div className={`border border-gray-500 rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onRenameTable(table.index)} >
-                                                        <Edit2 size={14} />
-                                                    </div>
-                                                </Tooltip>
+                                                        <Tooltip label="Table should have Timestamp?">
+                                                            <div className={`border ${table.timestamp ? 'border-teal-500' : 'border-gray-500'} rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onTableTimestamp(table.index)}>
+                                                                <Clock size={14} color={table.timestamp ? 'teal' : undefined} />
+                                                            </div>
+                                                        </Tooltip>
 
-                                                <Tooltip label={`Remove ${table.name}`}>
-                                                    <div className={`border border-gray-500 rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onRemoveTable(table)} >
-                                                        <Trash2 size={14} />
+                                                        <Tooltip label={`Rename Table`}>
+                                                            <div className={`border border-gray-500 rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onRenameTable(table.index)} >
+                                                                <Edit2 size={14} />
+                                                            </div>
+                                                        </Tooltip>
+
+                                                        <Tooltip label={`Remove ${table.name}`}>
+                                                            <div className={`border border-gray-500 rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onRemoveTable(table)} >
+                                                                <Trash2 size={14} />
+                                                            </div>
+                                                        </Tooltip>
                                                     </div>
-                                                </Tooltip>
-                                            </div>
-                                        </div>
-                                    </Accordion.Control>
-                                    <Accordion.Panel>
-                                        <div className="flex gap-2 items-center">
-                                            <div className="flex flex-col gap-2 w-full">
-                                                <div className="flex gap-2  items-center">
-                                                    <Input error={invalidName(tablefield.name)} onKeyDown={(e) => { if (e.key === 'Enter') onAddField(table.index, tablefield) }} id={'fieldinput-' + table.index} placeholder='Field Name' value={tablefield.name} onChange={e => setTableField({ ...tablefield, name: e.target.value })} />
-                                                    <Select placeholder="Data Type" value={tablefield.type} onChange={(fieldtype) => setTableField({ ...tablefield, type: fieldtype })} data={FIELD_TYPES} />
-                                                    <ActionIcon onClick={() => onAddField(table.index, tablefield)} variant='filled' color='#104e64'><Plus /></ActionIcon>
                                                 </div>
+                                            </Accordion.Control>
+                                            <Accordion.Panel>
                                                 <div className="flex gap-2 items-center">
+                                                    <div className="flex flex-col gap-2 w-full">
+                                                        <div className="flex gap-2  items-center">
+                                                            <Input error={invalidName(tablefield.name)} onKeyDown={(e) => { if (e.key === 'Enter') onAddField(table.index.toString(), tablefield) }} id={'fieldinput-' + table.index} placeholder='Field Name' value={tablefield.name} onChange={e => setTableField({ ...tablefield, name: e.target.value })} />
+                                                            <Select placeholder="Data Type" value={tablefield.type} onChange={(fieldtype) => setTableField({ ...tablefield, type: fieldtype })} data={FIELD_TYPES} />
+                                                            <ActionIcon onClick={() => onAddField(table.index.toString(), tablefield)} variant='filled' color='#104e64'><Plus /></ActionIcon>
+                                                        </div>
+                                                        <div className="flex gap-2 items-center">
 
-                                                    <Tooltip label="Primary Key">
-                                                        <ActionIcon onClick={() => onPrimaryKey(table.index, tablefield)} disabled={tablefield.type == 'boolean'} variant={tablefield.primarykey ? 'filled' : 'outline'} size="sm" color='orange' radius="lg">
-                                                            <KeyRound size={12} />
-                                                        </ActionIcon>
-                                                    </Tooltip>
-                                                    <Tooltip label="Foreign Key">
-                                                        <ActionIcon onClick={() => onForeignKeyField(table.index, tablefield)} disabled={tablefield.type == 'boolean'} variant={tablefield.foreignkey ? 'filled' : 'outline'} size="sm" color='indigo' radius="lg">
-                                                            <KeyRound size={12} />
-                                                        </ActionIcon>
-                                                    </Tooltip>
-                                                    <Tooltip label="Field should be unique">
-                                                        <ActionIcon onClick={() => setTableField({ ...tablefield, unique: !tablefield.unique })} disabled={tablefield.type == 'boolean'} variant={tablefield.unique ? 'filled' : 'outline'} size="sm" color='grape' radius="lg">
-                                                            <Sparkle size={12} />
-                                                        </ActionIcon>
-                                                    </Tooltip>
-                                                    <Tooltip label="Auto Increment">
-                                                        <ActionIcon onClick={() => setTableField({ ...tablefield, autoincrement: !tablefield.autoincrement })} disabled={tablefield.type == 'boolean'} variant={tablefield.autoincrement ? 'filled' : 'outline'} size="sm" color='pink' radius="lg">
-                                                            <ArrowDown01 size={12} />
-                                                        </ActionIcon>
-                                                    </Tooltip>
-                                                    <NumberInput allowDecimal={tablefield.type == 'float'} radius="lg" size="xs" disabled={tablefield.type == 'boolean'} placeholder='Min' value={tablefield.min} onChange={v => setTableField({ ...tablefield, min: v.toString() })} />
-                                                    <NumberInput allowDecimal={tablefield.type == 'float'} radius="lg" size="xs" disabled={tablefield.type == 'boolean'} placeholder='Max' value={tablefield.max} onChange={v => setTableField({ ...tablefield, max: v.toString() })} />
+                                                            <Tooltip label="Primary Key">
+                                                                <ActionIcon onClick={() => onPrimaryKey(table.index, tablefield)} disabled={tablefield.type == 'boolean'} variant={tablefield.primarykey ? 'filled' : 'outline'} size="sm" color='orange' radius="lg">
+                                                                    <KeyRound size={12} />
+                                                                </ActionIcon>
+                                                            </Tooltip>
+                                                            <Tooltip label="Foreign Key">
+                                                                <ActionIcon onClick={() => onForeignKeyField(table.index, tablefield)} disabled={tablefield.type == 'boolean'} variant={tablefield.foreignkey ? 'filled' : 'outline'} size="sm" color='indigo' radius="lg">
+                                                                    <KeyRound size={12} />
+                                                                </ActionIcon>
+                                                            </Tooltip>
+                                                            <Tooltip label="Field should be unique">
+                                                                <ActionIcon onClick={() => setTableField({ ...tablefield, unique: !tablefield.unique })} disabled={tablefield.type == 'boolean'} variant={tablefield.unique ? 'filled' : 'outline'} size="sm" color='grape' radius="lg">
+                                                                    <Sparkle size={12} />
+                                                                </ActionIcon>
+                                                            </Tooltip>
+                                                            <Tooltip label="Auto Increment">
+                                                                <ActionIcon onClick={() => setTableField({ ...tablefield, autoincrement: !tablefield.autoincrement })} disabled={tablefield.type == 'boolean'} variant={tablefield.autoincrement ? 'filled' : 'outline'} size="sm" color='pink' radius="lg">
+                                                                    <ArrowDown01 size={12} />
+                                                                </ActionIcon>
+                                                            </Tooltip>
+                                                            <NumberInput allowDecimal={tablefield.type == 'float'} radius="lg" size="xs" disabled={tablefield.type == 'boolean'} placeholder='Min' value={tablefield.min} onChange={v => setTableField({ ...tablefield, min: v.toString() })} />
+                                                            <NumberInput allowDecimal={tablefield.type == 'float'} radius="lg" size="xs" disabled={tablefield.type == 'boolean'} placeholder='Max' value={tablefield.max} onChange={v => setTableField({ ...tablefield, max: v.toString() })} />
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        </div>
 
 
-                                        <div className="my-3"></div>
-                                        <Divider />
-                                        <div className="my-3"></div>
+                                                <div className="my-3"></div>
+                                                <Divider />
+                                                <div className="my-3"></div>
 
 
-                                        <DndContext
-                                            sensors={sensors}
-                                            collisionDetection={rectIntersection}
-                                            onDragStart={handleDragStart}
-                                            onDragEnd={handleDragEnd}
-                                        >
-                                            <SortableContext
-                                                items={table.fields.map((f: any, i: number) => `${table.index}-${i}`)}
-                                                strategy={verticalListSortingStrategy}
-                                            >
-                                                {table.fields.map((field: any, fieldindex: number) =>
+                                                <DndContext
+                                                    sensors={sensors}
+                                                    collisionDetection={rectIntersection}
+                                                    onDragStart={handleDragStart}
+                                                    onDragEnd={handleDragEnd}
+                                                >
+                                                    <SortableContext
+                                                        items={table.fields.map((f: FieldDrawflow, i: number) => `${table.index}-${i}`)}
+                                                        strategy={verticalListSortingStrategy}
+                                                    >
+                                                        {table.fields.map((field: FieldDrawflow, fieldindex: number) =>
+                                                            <DataField
+                                                                key={`${table.index}-${fieldindex}`}
+                                                                dragId={`${table.index}-${fieldindex}`}
+                                                                isTimestamp={field.type == "Timestamp"}
+                                                                field={field}
+                                                                dragOverlay={null}
+                                                                fieldindex={fieldindex}
+                                                                table={table}
+                                                                selectedFieldsSet={selectedFieldsSet}
+                                                                onSelectedField={onSelectedField}
+                                                                onEditField={() => onEditField({ ...field, index: fieldindex, tableindex: table.index })}
+                                                                onRemoveField={onRemoveField}
+                                                            />
+                                                        )}
+                                                    </SortableContext>
+                                                    <DragOverlay>
+                                                        {dragId ?
+                                                            <DataField
+                                                                dragOverlay={dragId != null}
+                                                                dragId={dragId}
+                                                                isTimestamp={true}
+                                                                field={props.tables[dragId.split("-")[0]].fields[dragId.split("-")[1]]}
+                                                                fieldindex={dragId.split("-")[1]}
+                                                                table={table}
+                                                                selectedFieldsSet={new Set()}
+                                                                onSelectedField={() => null}
+                                                                onEditField={() => null}
+                                                                onRemoveField={() => null}
+                                                            />
+                                                            : null
+                                                        }
+                                                    </DragOverlay>
+                                                </DndContext>
+
+                                                {table.timestamp ? ["createdAt", "updatedAt"].map((name, i) =>
                                                     <DataField
-                                                        key={`${table.index}-${fieldindex}`}
-                                                        dragId={`${table.index}-${fieldindex}`}
+                                                        key={table.name + "timestamp" + i}
+                                                        field={{ name: name, type: "DateAndTime", foreignkey: "", primary: false, max: "", min: "", autoincrement: false }}
                                                         isTimestamp={true}
-                                                        field={field}
+                                                        dragId={null}
                                                         dragOverlay={null}
-                                                        fieldindex={fieldindex}
-                                                        table={table}
-                                                        selectedFieldsSet={selectedFieldsSet}
-                                                        onSelectedField={onSelectedField}
-                                                        onEditField={() => setEditField({ ...field, index: fieldindex, tableindex: table.index })}
-                                                        onRemoveField={onRemoveField}
-                                                    />
-                                                )}
-                                            </SortableContext>
-                                            <DragOverlay>
-                                                {dragId ?
-                                                    <DataField
-                                                        dragOverlay={dragId != null}
-                                                        dragId={dragId}
-                                                        isTimestamp={true}
-                                                        field={props.tables[dragId.split("-")[0]].fields[dragId.split("-")[1]]}
-                                                        fieldindex={dragId.split("-")[1]}
-                                                        table={table}
+                                                        fieldindex={-1}
                                                         selectedFieldsSet={new Set()}
+                                                        table={table}
                                                         onSelectedField={() => null}
                                                         onEditField={() => null}
                                                         onRemoveField={() => null}
                                                     />
-                                                    : null
-                                                }
-                                            </DragOverlay>
-                                        </DndContext>
-
-                                        {table.timestamp ? ["createdAt", "updatedAt"].map((name, i) =>
-                                            <DataField
-                                                key={table.name + "timestamp" + i}
-                                                field={{ name: name, type: "DateAndTime", foreignkey: "", primary: false, max: "", min: "", autoincrement: false }}
-                                                isTimestamp={true}
-                                                dragId={null}
-                                                dragOverlay={null}
-                                                fieldindex={-1}
-                                                selectedFieldsSet={new Set()}
-                                                table={table}
-                                                onSelectedField={() => null}
-                                                onEditField={() => null}
-                                                onRemoveField={() => null}
-                                            />
-                                        ) : null}
-                                    </Accordion.Panel>
-                                </Accordion.Item>
-                            )}
-                        </Accordion>
-                    </div>
+                                                ) : null}
+                                            </Accordion.Panel>
+                                        </Accordion.Item>
+                                    )}
+                                </Accordion>
+                            </div>
 
 
-                </div>
+                        </div>
+                    </Tabs.Panel>
+
+                    <Tabs.Panel value="enums">
+                        <div className='flex flex-col py-2 gap-3 h-[90vh]'>
+
+                            {/* Search */}
+                            <Input.Wrapper className='tour-search-enums' label="">
+                                <Input placeholder='Search for Enums...' maxLength={100} leftSection={<SearchIcon />} radius={"md"} type='search' value={searchEnums} onChange={e => setSearchEnums(e.target.value)} />
+                            </Input.Wrapper>
+
+
+
+                            {/* Tables */}
+                            <div className='tour-enums flex flex-col gap-2 overflow-y-scroll min-h-4/5 bg-slate-50 p-2 rounded-2xl border-slate-100'>
+                                <Accordion chevronPosition="left" variant="contained" radius="md" defaultValue="">
+                                    {filteredEnums.map((_enum, _enumIndex) =>
+                                        <Accordion.Item key={_enum.name} value={_enum.name}>
+                                            <Accordion.Control>
+                                                <div className='grid grid-cols-2'>
+                                                    <div className='w-full flex items-center gap-2'>
+                                                        <Badge color="#0b3f54" size='md'>{_enum.values.length.toString()}</Badge>
+                                                        {_enum.name}
+                                                    </div>
+                                                    <div className='w-full gap-2 flex justify-end items-center'>
+
+                                                        <Tooltip label={`Rename Enum`}>
+                                                            <div className={`border border-gray-500 rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onRenameEnum(_enum.index)} >
+                                                                <Edit2 size={14} />
+                                                            </div>
+                                                        </Tooltip>
+
+                                                        <Tooltip label={`Remove ${_enum.name}`}>
+                                                            <div className={`border border-gray-500 rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onRemoveEnum(_enum)} >
+                                                                <Trash2 size={14} />
+                                                            </div>
+                                                        </Tooltip>
+                                                    </div>
+                                                </div>
+                                            </Accordion.Control>
+                                            <Accordion.Panel>
+
+                                                <div className="flex gap-2 items-center">
+                                                    <div className="flex flex-col gap-2 w-full">
+                                                        <div className="flex gap-2  items-center">
+                                                            <Input style={{ width: "100%" }} error={invalidName(enumValueName)} onKeyDown={(e) => { if (e.key === 'Enter') onAddEnumValue(enumValueName, _enumIndex) }} id={'enuminput-' + _enumIndex} placeholder='Enum Value' value={enumValueName} onChange={e => setEnumValueName(e.target.value)} />
+                                                            <ActionIcon onClick={() => onAddEnumValue(enumValueName, _enumIndex)} variant='filled' color='#104e64'><Plus /></ActionIcon>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="my-3"></div>
+                                                <Divider />
+                                                <div className="my-3"></div>
+
+                                                {_enum.values.map((value, index: number) =>
+                                                    <EnumField
+                                                        enum={_enum}
+                                                        enumIndex={_enumIndex}
+                                                        value={value}
+                                                        valueIndex={index}
+                                                        onEditValue={(enumIndex, valueIndex) => onEditEnumValue(enumIndex, valueIndex)}
+                                                        onRemoveValue={(enumIndex, valueIndex) => onRemoveEnumValue(enumIndex, valueIndex)}
+                                                    />
+                                                )}
+                                            </Accordion.Panel>
+                                        </Accordion.Item>
+                                    )}
+                                </Accordion>
+                            </div>
+                        </div>
+                    </Tabs.Panel>
+
+                    <Tabs.Panel value="dbml">
+                        <div className='w-full h-[80vh]'>
+                            <div className="relative flex-1 h-full overflow-hidden w-full">
+                                <pre
+                                    id="highlighting"
+                                    aria-hidden="true"
+                                    className="bg-gray-200 rounded-md absolute inset-0 m-0 p-4 overflow-hidden pointer-events-none whitespace-pre font-mono text-[13px] leading-[1.6] text-cyan-900"
+                                >
+                                    <code dangerouslySetInnerHTML={{ __html: dbml }} />
+                                </pre>
+
+                                <textarea id="editing"
+                                    value={dbml}
+                                    onChange={e => setDBML(e.target.value)}
+                                    onBlur={() => null}
+                                    spellCheck={false}
+                                    autoCapitalize="off"
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    className="absolute rounded-md inset-0 w-full h-full m-0 p-4 resize-none bg-transparent text-transparent caret-sky-900 outline-none overflow-auto whitespace-pre font-mono text-[13px] leading-[1.6] selection:bg-sky-900/30 selection:text-transparent"
+                                >
+                                </textarea>
+                            </div>
+                        </div>
+                    </Tabs.Panel>
+
+                </Tabs>
+
+
             </Drawer>
 
             {/* Modals */}

@@ -11,15 +11,16 @@ interface IModalActions {
     onClose: () => void,
     editField?: FieldDrawflow,
     tables: TableDrawflow[],
-    onTableUpdated: (tables: any[]) => void,
+    onTableUpdated: (tables: TableDrawflow[]) => void,
     foreignKeyOptions: { label: string, value: string }[]
 }
 
 const ModalFieldEdit = (props: IModalActions) => {
 
-    const [editField, setEditField] = useState<any>(null);
+    const [editField, setEditField] = useState<FieldDrawflow | null>(null);
 
     useEffect(() => {
+
         setEditField(props.editField);
     }, [props.editField])
 
@@ -162,12 +163,11 @@ const ModalFieldEdit = (props: IModalActions) => {
     }, [props.tables, editField])
 
 
-    if (props.opened) return null;
-    if (props.editField == null) return null;
+    if (!props.opened || !editField) return null;
 
 
     return (
-        <Modal opened={editField != null} onClose={props.onClose} title="Edit Field">
+        <Modal opened={props.opened} onClose={props.onClose} title="Edit Field">
             <div className="flex flex-col gap-3">
                 <div className="flex gap-2">
                     <Input.Wrapper label="Field Name">

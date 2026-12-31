@@ -40,7 +40,7 @@ import FirstTime from './components/FirstTime';
 import Footer from './components/Footer';
 import SideBar from './components/SideBar';
 import ModalDrawflowNodeForeignerKeySelector from './modals/ModalDrawflowNodeForeignerKeySelector';
-import type { NodeTableToConnect, TableDrawflow } from './helpers/types';
+import type { IEnum, NodeTableToConnect, TableDrawflow } from './helpers/types';
 
 function App() {
 
@@ -52,6 +52,7 @@ function App() {
 
   // Tables and Fields
   const [tables, setTables] = useState<TableDrawflow[]>([]);
+  const [enums, setEnums] = useState<IEnum[]>([]);
   const [nodeForeignKeyEditDialgoue, setNodeForeignKeyEditDialogue] = useState<NodeTableToConnect | null>(null);
 
 
@@ -280,8 +281,11 @@ function App() {
             openSideBar={opened}
             closeSideBar={close}
             tables={tables}
+            enums={enums}
             onTableCreated={(table) => setTables(prev => [...prev, table].sort((a, b) => a.name.localeCompare(b.name)))}
             onTableUpdated={(tables) => setTables(tables)}
+            onEnumCreated={(enums) => setEnums(prev => [...prev, enums])}
+            onEnumUpdated={(enumlist) => setEnums(enumlist)}
           />
 
           {/* Drawflow show tables */}

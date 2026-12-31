@@ -45,7 +45,9 @@ export interface FieldDrawflow {
     autoincrement: boolean,
     foreignkey: string
     min: string | number
-    max: string | number
+    max: string | number,
+    index?: number,
+    tableindex?: number
 }
 export interface TableDrawflow {
     x: number,

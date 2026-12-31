@@ -10,7 +10,7 @@ interface IModalActions {
     onClose: () => void,
     tables: TableDrawflow[],
     selectedTable: NodeTableToConnect,
-    onTableUpdated: (tables: any[]) => void,
+    onTableUpdated: (tables: TableDrawflow[]) => void,
 }
 
 
