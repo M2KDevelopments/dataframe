@@ -149,6 +149,10 @@ const ModalFieldEdit = (props: IModalActions) => {
             foreignkey: editField.foreignkey,
             min: editField.min,
             max: editField.max,
+            defaultvalue: editField.defaultvalue,
+            is_index: editField.is_index,
+            notes: editField.notes,
+            not_null: editField.not_null
         }
         props.onTableUpdated([...props.tables])
 
@@ -182,7 +186,7 @@ const ModalFieldEdit = (props: IModalActions) => {
                 </div>
 
 
-                <div className="flex gap-4 my-2">
+                <div className="grid grid-cols-2 gap-4 my-2">
                     <Switch
                         disabled={editField.type == 'boolean'}
                         checked={editField.primarykey}
@@ -207,6 +211,34 @@ const ModalFieldEdit = (props: IModalActions) => {
                         label="Auto Increment"
                         size="sm"
                     />
+
+                    <Switch
+                        disabled={editField.type == 'boolean'}
+                        checked={editField.not_null}
+                        onChange={(event) => setEditField({ ...editField, not_null: event.currentTarget.checked })}
+                        color="red"
+                        label="Not Null"
+                        size="sm"
+                    />
+
+                    <Switch
+                        disabled={editField.type == 'boolean'}
+                        checked={editField.is_index}
+                        onChange={(event) => setEditField({ ...editField, is_index: event.currentTarget.checked })}
+                        color="darkgreen"
+                        label="Is Index"
+                        size="sm"
+                    />
+                </div>
+
+                <div className="flex gap-2">
+                    <Input.Wrapper label="Default Value">
+                        <Input placeholder='Default Value' value={editField.defaultvalue} onChange={e => setEditField({ ...editField, defaultvalue: e.target.value })} />
+                    </Input.Wrapper>
+
+                    <Input.Wrapper label="Notes">
+                        <Input placeholder='Notes' value={editField.notes} onChange={e => setEditField({ ...editField, notes: e.target.value })} />
+                    </Input.Wrapper>
                 </div>
 
                 <Select
@@ -224,7 +256,7 @@ const ModalFieldEdit = (props: IModalActions) => {
                     </Alert>
                     : null}
 
-                <Button variant="filled" color="teal" leftSection={<EditIcon />} onClick={onEditField}>Update Field</Button>
+                <Button variant="filled" color="#104e64" leftSection={<EditIcon />} onClick={onEditField}>Update Field</Button>
 
             </div>
         </Modal>

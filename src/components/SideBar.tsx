@@ -1,5 +1,5 @@
 import { MdCheck, MdWarning } from 'react-icons/md';
-import { ArrowDown01, Clock, ClockAlertIcon, ClockArrowUp, Code, Edit2, KeyRound, List, Plus, SearchIcon, Sparkle, Table, Trash2 } from 'lucide-react';
+import { ArrowDown01, BookX, Clock, ClockAlertIcon, ClockArrowUp, Code, Edit2, KeyRound, List, Numbers, Plus, SearchExclamationPoint, SearchIcon, Sparkle, Table, Trash2 } from 'lucide-react';
 import { Drawer, Button, ActionIcon, Input, Accordion, Tooltip, Select, NumberInput, Divider, Badge, Tabs } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useCallback, useMemo, useState } from 'react';
@@ -42,6 +42,10 @@ const DEFAULT_FIELD = {
     foreignkey: "",
     min: "",
     max: "",
+    not_null: false,
+    defaultvalue: "",
+    is_index: false,
+    notes: "",
 }
 
 const SideBar = (props: ISideBarActions) => {
@@ -824,6 +828,10 @@ const SideBar = (props: ISideBarActions) => {
                         autoincrement: false,
                         min: "",
                         max: "",
+                        not_null: false,
+                        defaultvalue: "",
+                        is_index: false,
+                        notes: "",
                         index: i,
                         tableindex: index
                     }))
@@ -952,6 +960,8 @@ const SideBar = (props: ISideBarActions) => {
                                                             <Select placeholder="Data Type" value={tablefield.type} onChange={(fieldtype) => setTableField({ ...tablefield, type: fieldtype })} data={FIELD_TYPES} />
                                                             <ActionIcon onClick={() => onAddField(table.index.toString(), tablefield)} variant='filled' color='#104e64'><Plus /></ActionIcon>
                                                         </div>
+
+                                                        {/* Field Options */}
                                                         <div className="flex gap-2 items-center">
 
                                                             <Tooltip label="Primary Key">
@@ -971,11 +981,28 @@ const SideBar = (props: ISideBarActions) => {
                                                             </Tooltip>
                                                             <Tooltip label="Auto Increment">
                                                                 <ActionIcon onClick={() => setTableField({ ...tablefield, autoincrement: !tablefield.autoincrement })} disabled={tablefield.type == 'boolean'} variant={tablefield.autoincrement ? 'filled' : 'outline'} size="sm" color='pink' radius="lg">
-                                                                    <ArrowDown01 size={12} />
+                                                                    <Numbers size={12} />
                                                                 </ActionIcon>
                                                             </Tooltip>
                                                             <NumberInput allowDecimal={tablefield.type == 'float'} radius="lg" size="xs" disabled={tablefield.type == 'boolean'} placeholder='Min' value={tablefield.min} onChange={v => setTableField({ ...tablefield, min: v.toString() })} />
                                                             <NumberInput allowDecimal={tablefield.type == 'float'} radius="lg" size="xs" disabled={tablefield.type == 'boolean'} placeholder='Max' value={tablefield.max} onChange={v => setTableField({ ...tablefield, max: v.toString() })} />
+                                                        </div>
+
+                                                        {/* Extra Field Options */}
+                                                        <div className="flex gap-2 items-center">
+
+                                                            <Tooltip label="Not Null">
+                                                                <ActionIcon onClick={() => setTableField({ ...tablefield, not_null: !tablefield.not_null })} disabled={tablefield.type == 'boolean'} variant={tablefield.not_null ? 'filled' : 'outline'} size="sm" color='red' radius="lg">
+                                                                    <BookX size={12} />
+                                                                </ActionIcon>
+                                                            </Tooltip>
+                                                            <Tooltip label="Is Index?">
+                                                                <ActionIcon onClick={() => setTableField({ ...tablefield, is_index: !tablefield.is_index })} disabled={tablefield.type == 'boolean'} variant={tablefield.is_index ? 'filled' : 'outline'} size="sm" color='darkgreen' radius="lg">
+                                                                    <SearchExclamationPoint size={12} />
+                                                                </ActionIcon>
+                                                            </Tooltip>
+                                                            <Input radius="lg" size="xs" disabled={tablefield.type == 'boolean'} placeholder='Default Value' value={tablefield.defaultvalue} onChange={v => setTableField({ ...tablefield, defaultvalue: v.target.value })} />
+                                                            <Input radius="lg" size="xs" disabled={tablefield.type == 'boolean'} placeholder='Notes' value={tablefield.notes} onChange={v => setTableField({ ...tablefield, notes: v.target.value })} />
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1034,7 +1061,7 @@ const SideBar = (props: ISideBarActions) => {
                                                 {table.timestamp ? ["createdAt", "updatedAt"].map((name, i) =>
                                                     <DataField
                                                         key={table.name + "timestamp" + i}
-                                                        field={{ name: name, type: "DateAndTime", foreignkey: "", primary: false, max: "", min: "", autoincrement: false }}
+                                                        field={{ name: name, type: "DateAndTime", foreignkey: "", primary: false, max: "", min: "", autoincrement: false } as FieldDrawflow}
                                                         isTimestamp={true}
                                                         dragId={null}
                                                         dragOverlay={null}

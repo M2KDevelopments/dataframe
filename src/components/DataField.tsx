@@ -1,13 +1,26 @@
-import { ArrowDown01, Edit2, GripVertical, KeyRound, Sparkle, Trash2 } from 'lucide-react';
+import { ArrowDown01, BookX, Edit2, GripVertical, KeyRound, SearchExclamationPoint, Sparkle, Trash2 } from 'lucide-react';
 import { ActionIcon, Input, Tooltip, Checkbox, Chip } from '@mantine/core';
 import FIELD_TYPES from '../assets/datatypes.json';
 import { useSortable } from '@dnd-kit/sortable';
+import type { FieldDrawflow, TableDrawflow } from '../helpers/types';
 
 const mapFieldTypes = new Map();
 for (const f of FIELD_TYPES) mapFieldTypes.set(f.value, f.label);
 
+interface DataFieldProps {
+    dragId: string,
+    isTimestamp: boolean,
+    dragOverlay: any,
+    table: TableDrawflow,
+    field: FieldDrawflow,
+    fieldindex: number,
+    onEditField: () => void,
+    onRemoveField: (tableIndex: number | string, fieldIndex: number) => void,
+    onSelectedField: (tableIndex: number | string, fieldIndex: number, checked: boolean) => void,
+    selectedFieldsSet: Set<string>
+}
 
-function DataField({ dragId, isTimestamp, dragOverlay, table, field, fieldindex, onEditField, onRemoveField, onSelectedField, selectedFieldsSet }) {
+function DataField({ dragId, isTimestamp, dragOverlay, table, field, fieldindex, onEditField, onRemoveField, onSelectedField, selectedFieldsSet }: DataFieldProps) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: dragId });
 
     return (
@@ -66,6 +79,23 @@ function DataField({ dragId, isTimestamp, dragOverlay, table, field, fieldindex,
                         </Tooltip>
                         {isTimestamp ? null : <Chip size="xs" disabled={true} defaultChecked icon={null}>Min: {field.min || " ?"}</Chip>}
                         {isTimestamp ? null : <Chip size="xs" disabled={true} defaultChecked icon={null}>Max: {field.max || " ?"}</Chip>}
+                    </div>
+
+                    {/* Extra Field Options */}
+                    <div className="flex gap-2 items-center">
+
+                        <Tooltip label="Not Null">
+                            <ActionIcon disabled={!field.not_null || field.type == 'boolean'} variant={'outline'} size="sm" color='red' radius="lg">
+                                <BookX size={12} />
+                            </ActionIcon>
+                        </Tooltip>
+                        <Tooltip label="Is Index?">
+                            <ActionIcon disabled={!field.is_index || field.type == 'boolean'} variant={'outline'} size="sm" color='darkgreen' radius="lg">
+                                <SearchExclamationPoint size={12} />
+                            </ActionIcon>
+                        </Tooltip>
+                        <Input radius="lg" size="xs" placeholder='Default Value' value={field.defaultvalue} />
+                        <Input radius="lg" size="xs" placeholder='Notes' value={field.notes} />
                     </div>
                 </div>
             </div>

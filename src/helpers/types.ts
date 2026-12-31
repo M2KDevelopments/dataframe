@@ -43,11 +43,18 @@ export interface FieldDrawflow {
     unique: boolean,
     primarykey: boolean,
     autoincrement: boolean,
+    not_null: boolean,
+    defaultvalue: string,
+    is_index: boolean,
+    notes: string,
     foreignkey: string,
     min: string | number,
     max: string | number,
     index?: number,
-    tableindex?: number
+    tableindex?: number,
+
+    // this is used for timestampes
+    primary?: boolean
 }
 export interface TableDrawflow {
     x: number,
