@@ -507,7 +507,7 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
 
                 <div className='tour-support flex items-center justify-end gap-3 px-4'>
                     <Tooltip label="Support me on Paychangu">
-                        <ActionIcon variant="subtle" radius="lg" size="md" color='white' onClick={() => window.open('https://give.paychangu.com/dc-RqLWVw', '_blank')}>
+                        <ActionIcon variant="subtle" radius="lg" size="md" color='white' onClick={() => window.open('https://give.paychangu.com/dc-AHbmtl', '_blank')}>
                             <FaMoneyBillWave size={18} />
                         </ActionIcon>
                     </Tooltip>
