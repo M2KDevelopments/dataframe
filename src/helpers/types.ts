@@ -34,7 +34,11 @@ export interface Field {
     not_null?: boolean,
     pk?: boolean,
     unique?: boolean,
-    ref?: TableConnection
+    ref?: TableConnection,
+    autoincrement?: boolean,
+    min?: string | number,
+    max?: string | number,
+    is_index?: boolean
 }
 
 export interface FieldDrawflow {

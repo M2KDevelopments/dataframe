@@ -434,7 +434,19 @@ export function parseDBML(dbml = "") {
 					// booking_date [type: hash] // Hash Index
 					const value = attr.replaceAll("'", "").replaceAll('"', "").replaceAll('`', "").replace('type', "").replaceAll(":", "").trim();
 					field.type = value;
-				} else if (attr.includes("not null")) {
+				} else if (attr.includes("minimum")) {
+					// Example
+					// age int [minimum: 0, maximum: 150]
+					const value = attr.replaceAll("'", "").replaceAll('"', "").replaceAll('`', "").replace('minimum', "").replaceAll(":", "").trim();
+					field.min = value;
+				} else if (attr.includes("maximum")) {
+					// Example
+					// age int [minimum: 0, maximum: 150]
+					const value = attr.replaceAll("'", "").replaceAll('"', "").replaceAll('`', "").replace('maximum', "").replaceAll(":", "").trim();
+					field.max = value;
+				}
+
+				else if (attr.includes("not null")) {
 					// Examples
 					// id integer [pk, not null] // Primary Key, Not Null
 					field.not_null = true;
@@ -442,6 +454,10 @@ export function parseDBML(dbml = "") {
 					// Examples
 					// id integer [pk, not null] // Primary Key, Not Null
 					field.pk = true;
+				} else if (attr.includes("increment")) {
+					// Examples
+					// id integer [pk, increment]   // auto-incrementing primary key
+					field.autoincrement = true;
 				} else if (attr.includes("unique")) {
 					// Examples
 					// id integer [unique] // Primary Key, Not Null
