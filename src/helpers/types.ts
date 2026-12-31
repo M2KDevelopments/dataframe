@@ -37,15 +37,15 @@ export interface Field {
     ref?: TableConnection
 }
 
-export interface FieldDBML {
+export interface FieldDrawflow {
     name: string,
     type: string,
     unique: boolean,
     primarykey: boolean,
     autoincrement: boolean,
     foreignkey: string
-    min: string
-    max: string
+    min: string | number
+    max: string | number
 }
 export interface TableDrawflow {
     x: number,
@@ -53,8 +53,14 @@ export interface TableDrawflow {
     opened: boolean,
     name: string,
     timestamp: boolean,
-    index: number,
-    fields: FieldDBML[],
+    index: number | string,
+    fields: FieldDrawflow[],
+}
+
+export interface NodeTableToConnect {
+    tableIndex: number,
+    tableToConnect: string,
+    fields: FieldDrawflow[],
 }
 
 export interface Coordinate {
