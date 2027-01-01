@@ -112,6 +112,16 @@ const SideBar = (props: ISideBarActions) => {
             .map(t => ({ label: t.name, value: t.name }))
     ], [editField, props.tables]);
 
+    const tableNotInGroups = useMemo(() => {
+        const set = new Set<string>();
+        for (const group of props.tablegroups) {
+            for (const tablename of group.values) {
+                set.add(tablename);
+            }
+        }
+        return props.tables.filter(t => !set.has(t.name)).map(t => t.name);
+    }, [props.tablegroups, props.tables])
+
 
     const invalidName = useCallback((name: string) => {
         if (name.includes(" ")) return true;
@@ -1350,7 +1360,7 @@ const SideBar = (props: ISideBarActions) => {
                                                 <div className="flex gap-2 items-center">
                                                     <div className="flex flex-col gap-2 w-full">
                                                         <div className="flex gap-2  items-center">
-                                                            <Select placeholder="Select Table to Include" value={tableGroupValueName} onChange={(tableName) => setTableGroupValueName(tableName)} data={props.tables.map(t => t.name)} />
+                                                            <Select placeholder="Select Table to Include" value={tableGroupValueName} onChange={(tableName) => setTableGroupValueName(tableName)} data={tableNotInGroups} />
                                                             <ActionIcon onClick={() => onAddTableGroupValue(tableGroupValueName, groupIndex)} variant='filled' color='#104e64'><Plus /></ActionIcon>
                                                         </div>
                                                     </div>
