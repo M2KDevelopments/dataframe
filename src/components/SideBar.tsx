@@ -1022,7 +1022,7 @@ const SideBar = (props: ISideBarActions) => {
             })
         } else if (action == "ui") {
             const result = await swal({
-                title: "Update UI from Code?",
+                title: "Update GUI from Code?",
                 text: "Do you want to overwrite the GUI with changes from the code?",
                 icon: "info",
                 buttons: ["No", "Yes"]
@@ -1155,8 +1155,8 @@ const SideBar = (props: ISideBarActions) => {
                     <div>
                         {tabSelected == "dbml" ?
                             <div className='flex gap-2'>
-                                <Button onClick={() => onUpdateUICode("code")} variant='outline' color="#104e64" size="xs" radius="md">Update Code from UI</Button>
-                                <Button onClick={() => onUpdateUICode("ui")} variant='filled' color="#104e64" size="xs" radius="md">Update UI from Code</Button>
+                                <Button onClick={() => onUpdateUICode("code")} variant='outline' color="#104e64" size="xs" radius="md">Update Code from GUI</Button>
+                                <Button onClick={() => onUpdateUICode("ui")} variant='filled' color="#104e64" size="xs" radius="md">Update GUI from Code</Button>
                             </div> : null}
                     </div>
             }>
