@@ -916,7 +916,7 @@ const SideBar = (props: ISideBarActions) => {
                 buttons: ["No", "Yes"]
             });
             if (!result) return;
-            const code = generateCodeFromUI(props.tables, props.enums);
+            const code = generateCodeFromUI(props.tables, props.enums, props.tablegroups);
             setDBML(code);
             notifications.show({
                 title: "Code Updated",
