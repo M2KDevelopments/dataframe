@@ -1,6 +1,6 @@
 import swal from 'sweetalert';
 import { ActionIcon, Button, Input, Menu, Modal, Tooltip, Alert } from '@mantine/core';
-import { Download, HelpCircleIcon, PanelRight, Upload, X } from 'lucide-react';
+import { Download, Hamburger, HelpCircleIcon, PanelRight, Upload, X } from 'lucide-react';
 import { FaGithub, FaMoneyBillWave, FaPaypal, FaChrome } from 'react-icons/fa';
 import { BsCode, BsFiletypeJson, BsFiletypeSql } from 'react-icons/bs';
 import { SiBuymeacoffee, SiDrizzle, SiMongodb, SiPrisma } from 'react-icons/si';
@@ -20,10 +20,12 @@ import { getDrizzleFrom, getMongoose, getPrismaFrom, getSQLFrom } from '../helpe
 import { parseDataFrameFile } from '../helpers/parser';
 import { useTour, type StepType } from '@reactour/tour';
 import tourguide from '../assets/tour.json';
+import { GiHamburgerMenu } from 'react-icons/gi';
 
 type IFileActions = "open" | "new" | "save" | "saveas" | "import" | "export"
 
 const width = 200;
+const MAX_MOBILE_SIZE = 750;
 
 function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) {
 
@@ -43,7 +45,7 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
             codeMongoose: getMongoose(tables),
         }
     }, [tables]);
-
+    const [windowSize, setWindowSize] = useState(window.innerWidth)
 
     const onFile = useCallback((value: IFileActions) => {
 
@@ -144,6 +146,14 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
         }
     }, [])
 
+    // Detect window size
+    useEffect(() => {
+        function handleResize() {
+            setWindowSize(window.innerWidth);
+        }
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []); // empty array → runs only on mount/unmount
 
     /** Keyboard Shortcuts */
     useEffect(() => {
@@ -474,6 +484,71 @@ function NavBar({ projectName, setProjectName, openDrawer, tables, setTables }) 
                 break;
             default: break;
         }
+    }
+
+    // mobile view
+    if (windowSize <= MAX_MOBILE_SIZE) {
+        return (
+            <header className='w-full h-10 bg-cyan-900 shadow-lg shadow-gray-500 fixed top-0 left-0 z-10'>
+                <nav className='flex gap-2 px-2 items-center'>
+                    <div className='tour-nav flex gap-2 px-2 items-center'>
+                        <ActionIcon className='tour-schema' variant="filled" radius="md" size="lg" color='#104e64' onClick={openDrawer}>
+                            <PanelRight size={18} />
+                        </ActionIcon>
+
+                        <Button radius={"lg"} variant='subtle' color='white' size='xs' onClick={onRename}>{projectName}</Button>
+
+                        <span className='text-white pointer-events-none text-xs font-thin'>|</span>
+                    </div>
+
+                    <div className="w-full"></div>
+
+                    <div className='tour-support flex items-center justify-end gap-3 px-4'>
+                        <Menu shadow="md" width={width}>
+                            <Menu.Target>
+                                <ActionIcon variant='subtle' color='#ddf9fe' size='xs'>
+                                    <GiHamburgerMenu />
+                                </ActionIcon>
+                            </Menu.Target>
+
+                            <Menu.Dropdown>
+                                <Menu.Label>{projectName}</Menu.Label>
+                                <Menu.Item onClick={() => onFile('open')} rightSection={<span className='text-xs font-thin'>CTRL+O</span>}>Open</Menu.Item>
+                                <Menu.Item onClick={() => onFile('new')} rightSection={<span className='text-xs font-thin'>CTRL+P</span>}>New</Menu.Item>
+                                <Menu.Item onClick={() => onFile('save')} rightSection={<span className='text-xs font-thin'>CTRL+S</span>}>Save</Menu.Item>
+                                <Menu.Item onClick={() => onFile('saveas')} rightSection={<span className='text-xs font-thin'>CTRL+SHIFT+S</span>}>Save As File</Menu.Item>
+                                <Menu.Divider />
+                                <Menu.Item onClick={() => onFile('import')} rightSection={<BsFiletypeJson size={20} color="gray" />}>Import</Menu.Item>
+                                <Menu.Item onClick={() => onFile('export')} rightSection={<BsCode size={16} />}>Export Code</Menu.Item>
+                                <Menu.Divider />
+                                <Menu.Item onClick={() => onHelp('tour')} rightSection={<HelpCircleIcon size={16} />}>Tour Guide</Menu.Item>
+                                <Menu.Divider />
+                                <Menu.Item onClick={() => onHelp('github')} rightSection={<FaGithub size={16} />}>Github</Menu.Item>
+                                <Menu.Item onClick={() => onHelp('terms')}>Terms</Menu.Item>
+                                <Menu.Item onClick={() => onHelp('privacypolicy')}>Privacy Policy</Menu.Item>
+                                <Menu.Divider />
+
+                                <Menu.Label>Support Us</Menu.Label>
+                                <Menu.Item rightSection={<FaMoneyBillWave size={16} />} onClick={() => window.open('https://give.paychangu.com/dc-AHbmtl', '_blank')}>
+                                    Paychangu
+                                </Menu.Item>
+
+                                <Menu.Item rightSection={<SiBuymeacoffee size={16} />} onClick={() => window.open('https://www.buymeacoffee.com/m2kdevelopments', '_blank')}>
+                                    Buy Me a Coffee
+                                </Menu.Item>
+
+                                <Menu.Item rightSection={<FaPaypal size={16} />} onClick={() => window.open('https://paypal.me/m2kdevelopment', '_blank')}>
+                                    Paypal
+                                </Menu.Item>
+
+
+                            </Menu.Dropdown>
+                        </Menu>
+                    </div>
+
+                </nav>
+            </header>
+        );
     }
 
 
