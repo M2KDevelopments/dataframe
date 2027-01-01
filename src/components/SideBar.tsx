@@ -2,7 +2,7 @@ import { MdCheck, MdWarning } from 'react-icons/md';
 import { BookX, Clock, ClockAlertIcon, ClockArrowUp, Code, Edit2, Group, KeyRound, List, ListPlus, Numbers, Plus, SearchExclamationPoint, SearchIcon, Sparkle, Table, Trash2 } from 'lucide-react';
 import { Drawer, Button, ActionIcon, Input, Accordion, Tooltip, Select, NumberInput, Divider, Badge, Tabs } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import FIELD_TYPES from '../assets/datatypes.json';
 import DataField from './DataField';
 
@@ -15,9 +15,8 @@ import { PointerSensor, KeyboardSensor, useSensor, useSensors, rectIntersection 
 import ModalFieldEdit from '../modals/ModalFieldEdit';
 import ModalTableForeignKeySelector from '../modals/ModalTableForeignKeySelector';
 import type { FieldDrawflow, IEnum, TableDrawflow, TableGroup } from '../helpers/types';
-import useDBML from '../hooks/useDBML';
 import EnumField from './EnumField';
-import { generateCodeFromUI, parseDBML } from '../helpers/dbml';
+import { generateCodeFromUI, highlightSyntax, parseDBML } from '../helpers/dbml';
 import ModalTableGroupEdit from '../modals/ModalTableGroupEdit';
 import { isNameValid, isNameWithoutKeyword } from '../helpers/validations';
 import { calculateCordinateForTables } from '../helpers/sortingtables';
@@ -70,8 +69,20 @@ const SideBar = (props: ISideBarActions) => {
     const [tableListOfForeignKeys, setForeignKeyOptions] = useState<{ label: string, value: string }[]>([]);
     const [selectedFieldsSet, setSelectedFieldsSet] = useState(new Set<string>());
     const [dbml, setDBML] = useState("");
+    const dbmlCode = useMemo(() => highlightSyntax(dbml
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;')), [dbml])
+    const linesOfCode = useMemo(() => dbml.split("\n").length, [dbml]);
 
     const [tabSelected, setTabSelected] = useState("tables")
+
+    // Reference to UI elements
+    const refCodeEditor = useRef<HTMLPreElement | null>(null);
+    const refTextArea = useRef<HTMLTextAreaElement | null>(null);
+    const refLineNumber = useRef<HTMLDivElement | null>(null);
 
     // Drag and Drop Dnd Kit
     const [dragId, setDragId] = useState(null);
@@ -133,6 +144,21 @@ const SideBar = (props: ISideBarActions) => {
         }
         return false;
     }, []);
+
+
+    const onCodeEditScroll = useCallback(() => {
+        if (!refCodeEditor.current || !refTextArea.current || !refLineNumber.current) return;
+        // match the scroll
+
+        // editor
+        refCodeEditor.current.scrollLeft = refTextArea.current.scrollLeft;
+        refCodeEditor.current.scrollTop = refTextArea.current.scrollTop;
+
+        // line numbers
+        refLineNumber.current.scrollLeft = refTextArea.current.scrollLeft;
+        refLineNumber.current.scrollTop = refTextArea.current.scrollTop;
+
+    }, [refCodeEditor, refTextArea])
 
 
     const onAddTable = useCallback((name: string) => {
@@ -1484,26 +1510,60 @@ const SideBar = (props: ISideBarActions) => {
 
                     <Tabs.Panel value="dbml">
                         <div className='w-full h-[80vh]'>
-                            <div className="relative flex-1 h-full overflow-hidden w-full">
+                            <div className="relative h-full overflow-hidden w-full">
                                 <pre
-                                    id="highlighting"
+                                    ref={refCodeEditor}
                                     aria-hidden="true"
-                                    className="bg-gray-200 rounded-md absolute inset-0 m-0 p-4 overflow-hidden pointer-events-none whitespace-pre font-mono text-[13px] leading-[1.6] text-cyan-900"
+                                    className="bg-gray-200 rounded-md absolute inset-0 m-0 py-4 px-16 overflow-hidden pointer-events-none whitespace-pre font-mono text-[13px] leading-[1.6] text-cyan-900"
                                 >
-                                    <code dangerouslySetInnerHTML={{ __html: dbml }} />
+                                    <code dangerouslySetInnerHTML={{ __html: dbmlCode }} />
                                 </pre>
 
-                                <textarea id="editing"
+                                <textarea
+                                    ref={refTextArea}
                                     value={dbml}
                                     onChange={e => setDBML(e.target.value)}
                                     onBlur={() => null}
+                                    onKeyDown={e => {
+                                        if (e.key !== 'Tab') return;
+
+                                        e.preventDefault();
+
+                                        const textarea = e.currentTarget;
+                                        const start = textarea.selectionStart;
+                                        const end = textarea.selectionEnd;
+                                        const indent = '  '; // or '\t'
+
+                                        const nextValue =
+                                            dbml.slice(0, start) + indent + dbml.slice(end);
+
+                                        setDBML(nextValue);
+
+                                        // When you update React state (setDBML), 
+                                        // the DOM updates asynchronously.
+                                        // Without moving selectionStart and selectionEnd after
+                                        // the render—requestAnimationFrame is a clean way to do
+                                        // that—the caret snaps back to the end or old position.
+                                        requestAnimationFrame(() => {
+                                            textarea.selectionStart = textarea.selectionEnd = start + indent.length;
+                                        });
+                                    }}
+                                    onScroll={onCodeEditScroll}
                                     spellCheck={false}
                                     autoCapitalize="off"
                                     autoComplete="off"
                                     autoCorrect="off"
-                                    className="absolute rounded-md inset-0 w-full h-full m-0 p-4 resize-none bg-transparent text-transparent caret-sky-900 outline-none overflow-auto whitespace-pre font-mono text-[13px] leading-[1.6] selection:bg-sky-900/30 selection:text-transparent"
+                                    className="absolute rounded-md inset-0 w-full h-full m-0 py-4 px-16 resize-none bg-transparent text-transparent caret-sky-900 outline-none overflow-auto whitespace-pre font-mono text-[13px] leading-[1.6] selection:bg-sky-900/30 selection:text-transparent"
                                 >
                                 </textarea>
+
+                                <div ref={refLineNumber} className='bg-gray-300 overflow-hidden border-e-gray-100 border-2 rounded-s-md text-teal-950 absolute w-12 h-full m-0 py-4 px-2 flex flex-col items-centers text-[13px] leading-[1.6]'>
+                                    {Array.from({ length: linesOfCode }).map((_, linenumber) =>
+                                        <span key={linenumber + "code"} className='text-end font-bold'>
+                                            {linenumber + 1}
+                                        </span>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     </Tabs.Panel>

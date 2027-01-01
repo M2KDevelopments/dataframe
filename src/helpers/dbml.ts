@@ -600,3 +600,7 @@ export function generateCodeFromUI(tables: TableDrawflow[], enums: IEnum[], tabl
 
 	return code;
 }
+
+export function highlightSyntax(dbml: string) {
+	return dbml;
+}
