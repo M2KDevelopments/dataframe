@@ -5,7 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { useCallback, useMemo, useState } from 'react';
 import FIELD_TYPES from '../assets/datatypes.json';
 import DataField from './DataField';
-
+import KEYWORDS from '../assets/keywords.json';
 
 // Drag and Drop Dnd Kit
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
@@ -140,6 +140,15 @@ const SideBar = (props: ISideBarActions) => {
             return notifications.show({
                 title: "Invalid Table Name",
                 message: "Please enter a valid table name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        if (name.toLowerCase() in KEYWORDS) {
+            return notifications.show({
+                title: "Name is a keyword",
+                message: "The name you have select is reserved as a keyword",
                 color: "orange", position: "top-right",
                 icon: <MdWarning />
             })
@@ -350,7 +359,9 @@ const SideBar = (props: ISideBarActions) => {
     }, [props.tables]);
 
     const onRenameTable = useCallback(async (index: number) => {
+
         const table = props.tables[index];
+
         const name = await swal({
             title: `Rename ${table.name}`,
             text: `Enter the name of the table`,
@@ -388,9 +399,31 @@ const SideBar = (props: ISideBarActions) => {
             });
         }
 
+        if (name.toLowerCase() in KEYWORDS) {
+            return notifications.show({
+                title: "Name is a keyword",
+                message: "The name you have select is reserved as a keyword",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        // Update table 
         props.tables[index].name = name;
         props.onTableUpdated([...props.tables]);
-    }, [props.tables]);
+
+        // update table name in table groups
+        for (const groupIndex in props.tablegroups) {
+            const group = props.tablegroups[groupIndex];
+            const i = group.values.indexOf(table.name);
+            if (i != -1) {
+                props.tablegroups[groupIndex].values[i] = name;
+                props.onTableGroupUpdated([...props.tablegroups])
+                break;
+            }
+        }
+
+    }, [props.tables, props.tablegroups]);
 
 
     const onRemoveTable = useCallback(async (table: TableDrawflow) => {
@@ -451,7 +484,17 @@ const SideBar = (props: ISideBarActions) => {
         if (!result) return;
         props.onTableUpdated(props.tables.filter(t => t.name != table.name))
 
-    }, [props.tables]);
+        // update table name in table groups
+        for (const groupIndex in props.tablegroups) {
+            const group = props.tablegroups[groupIndex];
+            const i = group.values.indexOf(table.name);
+            if (i != -1) {
+                props.onTableGroupUpdated(props.tablegroups.filter((_g, gIndex) => gIndex != Number(groupIndex)));
+                break;
+            }
+        }
+
+    }, [props.tables, props.tablegroups]);
 
     const onPrimaryKey = useCallback((tableindex: number, field: any) => {
         if (props.tables[tableindex].fields.some((f: any) => f.primarykey)) return notifications.show({
@@ -723,6 +766,15 @@ const SideBar = (props: ISideBarActions) => {
             })
         }
 
+        if (name.toLowerCase() in KEYWORDS) {
+            return notifications.show({
+                title: "Name is a keyword",
+                message: "The name you have select is reserved as a keyword",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
         const e: IEnum = { name, values: [] }
         props.onEnumCreated(e);
         setTablename('');
@@ -807,9 +859,41 @@ const SideBar = (props: ISideBarActions) => {
             });
         }
 
+        if (name.toLowerCase() in KEYWORDS) {
+            return notifications.show({
+                title: "Name is a keyword",
+                message: "The name you have select is reserved as a keyword",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        //update fields with reference to enum
+        const tablefieldsToUpdate: { tableIndex: number, fieldIndex: number }[] = [];
+        for (const i in props.tables) {
+            for (const j in props.tables[i].fields) {
+                if (props.tables[i].fields[j].type == props.enums[index].name) {
+                    tablefieldsToUpdate.push({
+                        tableIndex: Number(i),
+                        fieldIndex: Number(j),
+                    });
+                }
+            }
+        }
+
+        // update enums
         props.enums[index].name = name;
         props.onEnumUpdated([...props.enums]);
-    }, [props.enums]);
+
+        // update all references of enum in tables
+        for (const change of tablefieldsToUpdate) {
+            const i = change.tableIndex;
+            const j = change.fieldIndex;
+            props.tables[i].fields[j].type = name;
+        }
+        props.onTableUpdated([...props.tables]);
+
+    }, [props.enums, props.tables]);
 
     const onRemoveEnum = useCallback(async (e: IEnum) => {
 
