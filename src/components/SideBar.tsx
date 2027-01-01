@@ -1,5 +1,5 @@
 import { MdCheck, MdWarning } from 'react-icons/md';
-import { ArrowDown01, BookX, Clock, ClockAlertIcon, ClockArrowUp, Code, Edit2, KeyRound, List, Numbers, Plus, SearchExclamationPoint, SearchIcon, Sparkle, Table, Trash2 } from 'lucide-react';
+import { BookX, Clock, ClockAlertIcon, ClockArrowUp, Code, Edit2, Group, KeyRound, List, ListPlus, Numbers, Plus, SearchExclamationPoint, SearchIcon, Sparkle, Table, Trash2 } from 'lucide-react';
 import { Drawer, Button, ActionIcon, Input, Accordion, Tooltip, Select, NumberInput, Divider, Badge, Tabs } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useCallback, useMemo, useState } from 'react';
@@ -14,10 +14,11 @@ import { verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { PointerSensor, KeyboardSensor, useSensor, useSensors, rectIntersection } from '@dnd-kit/core';
 import ModalFieldEdit from '../modals/ModalFieldEdit';
 import ModalTableForeignKeySelector from '../modals/ModalTableForeignKeySelector';
-import type { FieldDrawflow, IEnum, TableDrawflow } from '../helpers/types';
+import type { FieldDrawflow, IEnum, TableDrawflow, TableGroup } from '../helpers/types';
 import useDBML from '../hooks/useDBML';
 import EnumField from './EnumField';
 import { generateCodeFromUI, parseDBML } from '../helpers/dbml';
+import ModalTableGroupEdit from '../modals/ModalTableGroupEdit';
 
 
 
@@ -26,11 +27,16 @@ interface ISideBarActions {
     closeSideBar: () => void,
     tables: TableDrawflow[],
     enums: IEnum[],
+    tablegroups: TableGroup[],
+
     onTableCreated: (newTableCreated: TableDrawflow) => void,
     onTableUpdated: (tables: TableDrawflow[]) => void,
 
     onEnumCreated: (newTableCreated: IEnum) => void,
     onEnumUpdated: (tables: IEnum[]) => void,
+
+    onTableGroupCreated: (newTableCreated: TableGroup) => void,
+    onTableGroupUpdated: (tables: TableGroup[]) => void,
 }
 
 const DEFAULT_FIELD = {
@@ -53,7 +59,10 @@ const SideBar = (props: ISideBarActions) => {
     const [searchTables, setSearchTables] = useState('');
     const [searchEnums, setSearchEnums] = useState('');
     const [tablename, setTablename] = useState('')
+    const [tableGroupName, setTableGroupName] = useState('')
+    const [tableGroupEdit, setTableGroupEdit] = useState<TableGroup | null>(null)
     const [enumValueName, setEnumValueName] = useState("")
+    const [tableGroupValueName, setTableGroupValueName] = useState("")
     const [tablefield, setTableField] = useState<FieldDrawflow>(DEFAULT_FIELD)
     const [editField, setEditField] = useState<FieldDrawflow | null>(null);
     const [tableListOfForeignKeys, setForeignKeyOptions] = useState<{ label: string, value: string }[]>([]);
@@ -559,6 +568,128 @@ const SideBar = (props: ISideBarActions) => {
     }
 
 
+    /** Table Groups */
+    const onAddTableGroup = useCallback((name: string) => {
+        if (!name || !name.trim()) return;
+
+        if (name.includes(" ")) {
+            return notifications.show({
+                title: "Invalid Enum Name",
+                message: "No whitesplaces in enum name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        // validate name
+        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+            return notifications.show({
+                title: "Invalid Enum Name",
+                message: "Please enter a valid enum name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        if (props.tablegroups.some(t => t.name == name)) {
+            return notifications.show({
+                title: "Exists Already",
+                message: "This table group name already exists",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
+
+        const tablegroup: TableGroup = { name, values: [], color: "" }
+        props.onTableGroupCreated(tablegroup);
+        setTableGroupName('');
+
+
+        return notifications.show({ title: "Table Group Added", message: `${name} was added successfully`, color: "green", position: "top-right", icon: <MdCheck /> })
+    }, [props.tablegroups])
+
+    const onRemoveTableGroup = useCallback(async (e: TableGroup) => {
+
+        const remove = await swal({
+            title: `Remove Table Group`,
+            text: `Are you sure you want remove Table Group '${e.name}.`,
+            icon: "warning",
+            buttons: ["Cancel", "Remove Enum"]
+        })
+        if (!remove) return;
+
+        props.onTableGroupUpdated(props.tablegroups.filter(t => t.name != e.name))
+
+        return notifications.show({
+            title: "Enum Removed",
+            message: "Enum was removed",
+            color: "green", position: "top-right",
+            icon: <MdCheck />
+        })
+
+
+    }, [props.tablegroups]);
+
+    const onAddTableGroupValue = useCallback((name: string, groupIndex: number) => {
+        // validate name
+        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+            notifications.show({
+                title: "Invalid Name",
+                message: "Please enter a valid enum value name",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+            return;
+        }
+
+        const valueExists = props.tablegroups[groupIndex].values.some(v => v == name);
+        if (valueExists) {
+            notifications.show({
+                title: name + " exist",
+                message: `${name} already exists`,
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+            return;
+        }
+
+        //refocus on input
+        const input = document.getElementById('groupinput-' + groupIndex) as HTMLInputElement;
+        if (input) {
+            setTableGroupValueName("")
+            input.focus();
+        }
+
+        props.tablegroups[groupIndex].values.push(name);
+        props.onTableGroupUpdated([...props.tablegroups]);
+    }, [props.tablegroups]);
+
+    const onRemoveTableGroupValue = useCallback(async (groupIndex: number, valueIndex: number) => {
+        const value = props.tablegroups[groupIndex].values[valueIndex];
+        if (!value) return;
+
+        const tName = props.tablegroups[groupIndex].name;
+
+        const remove = await swal({
+            title: `Remove Table Entry`,
+            text: `Are you sure you want remove '${value}' from Table Group '${tName}.`,
+            icon: "warning",
+            buttons: ['Cancel', 'Remove']
+        })
+        if (!remove) return;
+
+        props.tablegroups[groupIndex].values = props.tablegroups[groupIndex].values.filter((f, i) => i != valueIndex);
+        props.onTableGroupUpdated([...props.tablegroups]);
+
+        notifications.show({
+            title: "Table Entry Removed",
+            message: "Table Entry was removed from table group",
+            color: "green", position: "top-right",
+            icon: <MdCheck />
+        })
+    }, [props.tablegroups]);
+
+
     /** Enums */
 
     const onAddEnum = useCallback((name: string) => {
@@ -583,7 +714,14 @@ const SideBar = (props: ISideBarActions) => {
             })
         }
 
-        if (props.enums.some(t => t.name == name)) return;
+        if (props.enums.some(t => t.name == name)) {
+            return notifications.show({
+                title: "Exists Already",
+                message: "This enum name already exists",
+                color: "orange", position: "top-right",
+                icon: <MdWarning />
+            })
+        }
 
         const e: IEnum = { name, values: [] }
         props.onEnumCreated(e);
@@ -675,37 +813,22 @@ const SideBar = (props: ISideBarActions) => {
 
     const onRemoveEnum = useCallback(async (e: IEnum) => {
 
-        const enum_value = e.values.find(value => value);
-
-        if (enum_value) {
-
-            const remove = await swal({
-                title: `Remove Table`,
-                text: `Are you sure you want remove Enum '${enum_value}.`,
-                icon: "warning",
-                buttons: ["Cancel", "Remove Enum"]
-            })
-            if (!remove) return;
-
-            props.onEnumUpdated(props.enums.filter(t => t.name != e.name))
-
-            return notifications.show({
-                title: "Enum Removed",
-                message: "Enum was removed",
-                color: "green", position: "top-right",
-                icon: <MdCheck />
-            })
-        }
-
-        const result = await swal({
-            title: `Remove ${e.name}`,
-            text: `Are you sure you want remove Enum '${e.name}'`,
+        const remove = await swal({
+            title: `Remove Enum`,
+            text: `Are you sure you want remove Enum '${e.name}.`,
             icon: "warning",
-            buttons: ['Cancel', 'Remove']
+            buttons: ["Cancel", "Remove Enum"]
         })
+        if (!remove) return;
 
-        if (!result) return;
         props.onEnumUpdated(props.enums.filter(t => t.name != e.name))
+
+        return notifications.show({
+            title: "Enum Removed",
+            message: "Enum was removed",
+            color: "green", position: "top-right",
+            icon: <MdCheck />
+        })
 
     }, [props.enums]);
 
@@ -809,7 +932,20 @@ const SideBar = (props: ISideBarActions) => {
                 buttons: ["No", "Yes"]
             });
             if (!result) return;
-            const { enums, tables } = parseDBML(dbml);
+            const { enums, tables, references, table_groups } = parseDBML(dbml);
+
+            const map_child_table_to_parent = new Map<string, string>();
+            for (const r of references) {
+                if (!r.parent_table) continue;
+                if (!r.parent_field) continue;
+                if (!r.child_field) continue;
+                if (!r.child_field) continue;
+
+                const key = `${r.child_table}-${r.child_field}`;
+                const value = r.parent_table;
+                map_child_table_to_parent.set(key, value);
+            }
+
             const drawflowTables: TableDrawflow[] = tables
                 .sort((a, b) => a.name.localeCompare(b.name))
                 .map((t, index) => ({
@@ -824,20 +960,21 @@ const SideBar = (props: ISideBarActions) => {
                         type: f.type,
                         unique: f.unique,
                         primarykey: f.pk,
-                        foreignkey: "",
-                        autoincrement: false,
-                        min: "",
-                        max: "",
-                        not_null: false,
-                        defaultvalue: "",
-                        is_index: false,
-                        notes: "",
+                        foreignkey: map_child_table_to_parent.get(`${t.name}-${f.name}`) || "",
+                        autoincrement: f.autoincrement,
+                        min: f.min,
+                        max: f.max,
+                        not_null: f.not_null,
+                        defaultvalue: f.default,
+                        is_index: f.is_index,
+                        notes: f.note,
                         index: i,
                         tableindex: index
                     }))
                 }));
             props.onTableUpdated(drawflowTables);
             props.onEnumUpdated(enums);
+            props.onTableGroupUpdated(table_groups)
 
             notifications.show({
                 title: "GUI Updated",
@@ -853,36 +990,57 @@ const SideBar = (props: ISideBarActions) => {
         <aside>
             <Drawer opened={props.openSideBar} onClose={props.closeSideBar} title={
                 (tabSelected == "tables" || tabSelected == "enums") ? <div className='tour-create-table flex gap-2'>
-                    <div className='w-full'>
-                        <Input
-                            error={invalidName(tablename)}
-                            id={tabSelected == "tables" ? "tablefield" : "enumfield"}
-                            placeholder={tabSelected == "tables" ? 'Table Name' : 'Enum Name'}
-                            leftSection={tabSelected == "tables" ? <Table /> : <List />}
-                            maxLength={100} value={tablename}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                    if (tabSelected == "tables") {
-                                        onAddTable(tablename)
-                                    } else {
-                                        onAddEnum(tablename)
-                                    }
+                    <Input
+                        error={invalidName(tablename)}
+                        id={tabSelected == "tables" ? "tablefield" : "enumfield"}
+                        placeholder={tabSelected == "tables" ? 'Table Name' : 'Enum Name'}
+                        leftSection={tabSelected == "tables" ? <Table /> : <List />}
+                        maxLength={100} value={tablename}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                if (tabSelected == "tables") {
+                                    onAddTable(tablename)
+                                } else {
+                                    onAddEnum(tablename)
                                 }
-                            }}
-                            onChange={e => setTablename(e.target.value)}
-                            rightSectionPointerEvents="all"
-                            rightSection={
-                                <ActionIcon
-                                    variant='filled'
-                                    color='#104e64'
-                                    size='md'
-
-                                    onClick={() => tabSelected == "tables" ? onAddTable(tablename) : onAddEnum(tablename)}>
-                                    <Plus />
-                                </ActionIcon>
                             }
-                        />
-                    </div>
+                        }}
+                        onChange={e => setTablename(e.target.value)}
+                        rightSectionPointerEvents="all"
+                        rightSection={
+                            <ActionIcon
+                                variant='filled'
+                                color='#104e64'
+                                size='md'
+
+                                onClick={() => tabSelected == "tables" ? onAddTable(tablename) : onAddEnum(tablename)}>
+                                <Plus />
+                            </ActionIcon>
+                        }
+                    />
+                    {tabSelected == "tables" ? <Input
+                        error={invalidName(tableGroupName)}
+                        placeholder='Group Name'
+                        leftSection={<Group />}
+                        maxLength={100} value={tableGroupName}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                onAddTableGroup(tableGroupName)
+                            }
+                        }}
+                        onChange={e => setTableGroupName(e.target.value)}
+                        rightSectionPointerEvents="all"
+                        rightSection={
+                            <ActionIcon
+                                variant='filled'
+                                color='#104e64'
+                                size='md'
+
+                                onClick={() => onAddTableGroup(tableGroupName)}>
+                                <ListPlus />
+                            </ActionIcon>
+                        }
+                    /> : null}
                     {selectedFieldsSet.size > 0 ? <div className='flex gap-2 justify-end items-center'>
                         <Button variant='outline' color="dark" size="xs" radius="md" onClick={() => setSelectedFieldsSet(new Set())}>Cancel</Button>
                         <Button variant='filled' color="dark" size="xs" radius="md" leftSection={<Trash2 size={12} />} onClick={onRemoveMultipleFields}>Remove All</Button>
@@ -957,7 +1115,7 @@ const SideBar = (props: ISideBarActions) => {
                                                     <div className="flex flex-col gap-2 w-full">
                                                         <div className="flex gap-2  items-center">
                                                             <Input error={invalidName(tablefield.name)} onKeyDown={(e) => { if (e.key === 'Enter') onAddField(table.index.toString(), tablefield) }} id={'fieldinput-' + table.index} placeholder='Field Name' value={tablefield.name} onChange={e => setTableField({ ...tablefield, name: e.target.value })} />
-                                                            <Select placeholder="Data Type" value={tablefield.type} onChange={(fieldtype) => setTableField({ ...tablefield, type: fieldtype })} data={FIELD_TYPES} />
+                                                            <Select placeholder="Data Type" value={tablefield.type} onChange={(fieldtype) => setTableField({ ...tablefield, type: fieldtype })} data={[...FIELD_TYPES, ...props.enums.map(e => ({ label: e.name, value: e.name }))]} />
                                                             <ActionIcon onClick={() => onAddField(table.index.toString(), tablefield)} variant='filled' color='#104e64'><Plus /></ActionIcon>
                                                         </div>
 
@@ -1077,7 +1235,72 @@ const SideBar = (props: ISideBarActions) => {
                                         </Accordion.Item>
                                     )}
                                 </Accordion>
+
+                                <Accordion chevronPosition="left" variant="contained" radius="md" defaultValue="">
+                                    {props.tablegroups.map((group, groupIndex) =>
+                                        <Accordion.Item key={group.name} value={group.name}>
+                                            <Accordion.Control>
+                                                <div className='grid grid-cols-2'>
+                                                    <div className='w-full flex items-center gap-2'>
+                                                        <Badge radius={"sm"} color={group.color || "#0b3f54"} size='md'>{group.values.length.toString()}</Badge>
+                                                        <Group />
+                                                        {group.name}
+                                                    </div>
+                                                    <div className='w-full gap-2 flex justify-end items-center'>
+
+                                                        <Tooltip label={`Edit Table Group`}>
+                                                            <div className={`border border-gray-500 rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => setTableGroupEdit(group)} >
+                                                                <Edit2 size={14} />
+                                                            </div>
+                                                        </Tooltip>
+
+                                                        <Tooltip label={`Remove ${group.name}`}>
+                                                            <div className={`border border-gray-500 rounded-full p-1 shadow-2xs shadow-gray-400 hover:shadow-md duration-500`} onClick={() => onRemoveTableGroup(group)} >
+                                                                <Trash2 size={14} />
+                                                            </div>
+                                                        </Tooltip>
+                                                    </div>
+                                                </div>
+                                            </Accordion.Control>
+                                            <Accordion.Panel>
+                                                <div className="flex gap-2 items-center">
+                                                    <div className="flex flex-col gap-2 w-full">
+                                                        <div className="flex gap-2  items-center">
+                                                            <Select placeholder="Select Table to Include" value={tableGroupValueName} onChange={(tableName) => setTableGroupValueName(tableName)} data={props.tables.map(t => t.name)} />
+                                                            <ActionIcon onClick={() => onAddTableGroupValue(tableGroupValueName, groupIndex)} variant='filled' color='#104e64'><Plus /></ActionIcon>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+
+                                                <div className="my-3"></div>
+                                                <Divider />
+                                                <div className="my-3"></div>
+
+                                                {group.values.map((value, valueindex: number) =>
+                                                    <div className="flex gap-2 items-center p-2 bg-slate-100 border-slate-50 border-2 rounded-md">
+                                                        <p className='w-full text-xs flex gap-2 items-center'>
+                                                            <Table size={13} />
+                                                            {value}
+                                                        </p>
+
+
+                                                        <Tooltip label="Remove Table Entry">
+                                                            <ActionIcon onClick={() => onRemoveTableGroupValue(groupIndex, valueindex)} size="xs" variant='outline' color='gray'>
+                                                                <Trash2 size={12} />
+                                                            </ActionIcon>
+                                                        </Tooltip>
+                                                    </div>
+                                                )}
+
+
+                                            </Accordion.Panel>
+                                        </Accordion.Item>
+                                    )}
+                                </Accordion>
                             </div>
+
+
 
 
                         </div>
@@ -1200,6 +1423,14 @@ const SideBar = (props: ISideBarActions) => {
                 tablefield={tablefield}
                 tableListOfForeignKeys={tableListOfForeignKeys}
                 onUpdateTableFieldWithForeignKey={(foreignkeySelected: string) => setTableField({ ...tablefield, foreignkey: foreignkeySelected })}
+            />
+
+            <ModalTableGroupEdit
+                opened={tableGroupEdit != null}
+                editTableGroup={tableGroupEdit}
+                onTableGroupUpdated={props.onTableGroupUpdated}
+                existingGroups={props.tablegroups}
+                onClose={() => setTableGroupEdit(null)}
             />
         </aside>
 

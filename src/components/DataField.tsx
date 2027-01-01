@@ -56,7 +56,11 @@ function DataField({ dragId, isTimestamp, dragOverlay, table, field, fieldindex,
 
                     <div className="flex gap-2 items-center">
 
-                        <Chip size="xs" icon={null} checked={true} variant="outline" color="teal">{isTimestamp ? "Timestamp" : mapFieldTypes.get(field.type)}</Chip>
+                        <Chip size="xs" icon={null} checked={true} variant="outline" color="teal">
+                            <span style={{ fontWeight: mapFieldTypes.has(field.type) ? "bold" : "unset", color: mapFieldTypes.has(field.type) ? "teal" : "black" }}>
+                                {isTimestamp ? "Timestamp" : field.type}
+                            </span>
+                        </Chip>
                         <Tooltip label="Primary Key">
                             <ActionIcon disabled={!field.primarykey || field.type == 'boolean'} variant={'outline'} size="sm" color='orange' radius="lg">
                                 <KeyRound size={12} />
