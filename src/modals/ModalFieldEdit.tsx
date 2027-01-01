@@ -5,6 +5,7 @@ import { Button, Input, Select, NumberInput, Modal, Switch, Alert, } from '@mant
 import FIELD_TYPES from '../assets/datatypes.json';
 import { notifications } from '@mantine/notifications';
 import type { FieldDrawflow, TableDrawflow } from '../helpers/types';
+import { isNameValid } from '../helpers/validations';
 
 interface IModalActions {
     opened: boolean,
@@ -27,7 +28,7 @@ const ModalFieldEdit = (props: IModalActions) => {
     function invalidName(name: string) {
         if (name.includes(" ")) return true;
         if (!name || !name.trim()) return false;
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return true;
         }
         return false;
@@ -42,7 +43,7 @@ const ModalFieldEdit = (props: IModalActions) => {
         if (!field.name) return;
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == field.name[0].toLowerCase())) {
+        if (!isNameValid(field.name)) {
             return notifications.show({
                 title: "Invalid Field Name",
                 message: "Please enter a valid field name",

@@ -5,7 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { useCallback, useMemo, useState } from 'react';
 import FIELD_TYPES from '../assets/datatypes.json';
 import DataField from './DataField';
-import KEYWORDS from '../assets/keywords.json';
+
 
 // Drag and Drop Dnd Kit
 import { DndContext, DragOverlay, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
@@ -19,6 +19,7 @@ import useDBML from '../hooks/useDBML';
 import EnumField from './EnumField';
 import { generateCodeFromUI, parseDBML } from '../helpers/dbml';
 import ModalTableGroupEdit from '../modals/ModalTableGroupEdit';
+import { isNameValid, isNameWithoutKeyword } from '../helpers/validations';
 
 
 
@@ -126,7 +127,7 @@ const SideBar = (props: ISideBarActions) => {
     const invalidName = useCallback((name: string) => {
         if (name.includes(" ")) return true;
         if (!name || !name.trim()) return false;
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return true;
         }
         return false;
@@ -146,7 +147,7 @@ const SideBar = (props: ISideBarActions) => {
         }
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return notifications.show({
                 title: "Invalid Table Name",
                 message: "Please enter a valid table name",
@@ -155,7 +156,7 @@ const SideBar = (props: ISideBarActions) => {
             })
         }
 
-        if (name.toLowerCase() in KEYWORDS) {
+        if (!isNameWithoutKeyword(name)) {
             return notifications.show({
                 title: "Name is a keyword",
                 message: "The name you have select is reserved as a keyword",
@@ -182,7 +183,7 @@ const SideBar = (props: ISideBarActions) => {
         if (!field.name) return;
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == field.name[0].toLowerCase())) {
+        if (!isNameValid(field.name)) {
             return notifications.show({
                 title: "Invalid Field Name",
                 message: "Please enter a valid field name",
@@ -391,7 +392,7 @@ const SideBar = (props: ISideBarActions) => {
 
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return notifications.show({
                 title: "Invalid Table Name",
                 message: "Please enter a valid table name",
@@ -409,7 +410,7 @@ const SideBar = (props: ISideBarActions) => {
             });
         }
 
-        if (name.toLowerCase() in KEYWORDS) {
+        if (!isNameWithoutKeyword(name)) {
             return notifications.show({
                 title: "Name is a keyword",
                 message: "The name you have select is reserved as a keyword",
@@ -635,7 +636,7 @@ const SideBar = (props: ISideBarActions) => {
         }
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return notifications.show({
                 title: "Invalid Enum Name",
                 message: "Please enter a valid enum name",
@@ -685,7 +686,7 @@ const SideBar = (props: ISideBarActions) => {
 
     const onAddTableGroupValue = useCallback((name: string, groupIndex: number) => {
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             notifications.show({
                 title: "Invalid Name",
                 message: "Please enter a valid enum value name",
@@ -758,7 +759,7 @@ const SideBar = (props: ISideBarActions) => {
         }
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return notifications.show({
                 title: "Invalid Enum Name",
                 message: "Please enter a valid enum name",
@@ -776,7 +777,7 @@ const SideBar = (props: ISideBarActions) => {
             })
         }
 
-        if (name.toLowerCase() in KEYWORDS) {
+        if (!isNameWithoutKeyword(name)) {
             return notifications.show({
                 title: "Name is a keyword",
                 message: "The name you have select is reserved as a keyword",
@@ -798,7 +799,7 @@ const SideBar = (props: ISideBarActions) => {
 
     const onAddEnumValue = useCallback((name: string, enumIndex: number) => {
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             notifications.show({
                 title: "Invalid Name",
                 message: "Please enter a valid enum value name",
@@ -851,7 +852,7 @@ const SideBar = (props: ISideBarActions) => {
 
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return notifications.show({
                 title: "Invalid Enum Name",
                 message: "Please enter a valid table name",
@@ -869,7 +870,7 @@ const SideBar = (props: ISideBarActions) => {
             });
         }
 
-        if (name.toLowerCase() in KEYWORDS) {
+        if (!isNameWithoutKeyword(name)) {
             return notifications.show({
                 title: "Name is a keyword",
                 message: "The name you have select is reserved as a keyword",
@@ -973,7 +974,7 @@ const SideBar = (props: ISideBarActions) => {
 
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             notifications.show({
                 title: "Invalid Enum Value Name",
                 message: "Please enter a valid enum name",

@@ -4,6 +4,7 @@ import { EditIcon, } from 'lucide-react';
 import { Button, ColorInput, Input, Modal, } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import type { TableGroup } from '../helpers/types';
+import { isNameValid } from '../helpers/validations';
 
 interface IModalActions {
     opened: boolean,
@@ -33,7 +34,7 @@ const ModalTableGroupEdit = (props: IModalActions) => {
     function invalidName(name: string) {
         if (name.includes(" ")) return true;
         if (!name || !name.trim()) return false;
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return true;
         }
         return false;
@@ -46,7 +47,7 @@ const ModalTableGroupEdit = (props: IModalActions) => {
         if (!name) return;
 
         // validate name
-        if (!'qwertyuiopasdfghjklzxcvbnm_'.split("").some(char => char == name[0].toLowerCase())) {
+        if (!isNameValid(name)) {
             return notifications.show({
                 title: "Invalid Field Name",
                 message: "Please enter a valid field name",
