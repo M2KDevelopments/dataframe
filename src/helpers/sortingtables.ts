@@ -1,6 +1,6 @@
 import type { TableConnection, Coordinate } from "./types";
-const X_OFFSET = 100;
-const Y_OFFSET = 100;
+const X_OFFSET = 600;
+const Y_OFFSET = 600;
 
 export function calculateCordinateForTables(refs: TableConnection[]): Map<string, Coordinate> {
 

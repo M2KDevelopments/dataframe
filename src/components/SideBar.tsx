@@ -20,6 +20,7 @@ import EnumField from './EnumField';
 import { generateCodeFromUI, parseDBML } from '../helpers/dbml';
 import ModalTableGroupEdit from '../modals/ModalTableGroupEdit';
 import { isNameValid, isNameWithoutKeyword } from '../helpers/validations';
+import { calculateCordinateForTables } from '../helpers/sortingtables';
 
 
 
@@ -1067,9 +1068,19 @@ const SideBar = (props: ISideBarActions) => {
                         tableindex: index
                     }))
                 }));
+            // update coordinates for table
+            const coordinates = calculateCordinateForTables(references)
+            for (const i in drawflowTables) {
+                if (coordinates.has(drawflowTables[i].name)) {
+                    const coord = coordinates.get(drawflowTables[i].name)
+                    drawflowTables[i].x = coord.x;
+                    drawflowTables[i].y = coord.y;
+                }
+            }
             props.onTableUpdated(drawflowTables);
             props.onEnumUpdated(enums);
             props.onTableGroupUpdated(table_groups)
+
 
             notifications.show({
                 title: "GUI Updated",

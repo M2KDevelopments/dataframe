@@ -313,8 +313,8 @@ function App() {
           <FirstTime />
 
           <Footer
-            onZoomOut={() => drawflowEditor?.zoom_in()}
-            onZoomIn={() => drawflowEditor?.zoom_out()}
+            onZoomOut={() => drawflowEditor?.zoom_out()}
+            onZoomIn={() => drawflowEditor?.zoom_in()}
             onZoomReset={() => drawflowEditor?.zoom_reset()}
             onZoomRefresh={() => drawflowEditor?.zoom_refresh()}
           />
